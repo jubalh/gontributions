@@ -25,7 +25,7 @@ func TestScanContributions(t *testing.T) {
 
 	contributions, err := ScanContributions(configuration)
 	if err != nil {
-		t.Errorf("Got an error scanning contributions: " + err.Error())
+		t.Errorf("Got an error scanning contributions: %v", err)
 	}
 	os.RemoveAll("repos-git")
 	os.RemoveAll("repos-obs")
@@ -34,18 +34,18 @@ func TestScanContributions(t *testing.T) {
 
 	files, err := filepath.Glob("repos-*")
 	if err != nil {
-		t.Errorf("Got an error looking for repos- directories " + err.Error())
+		t.Errorf("Got an error looking for repos- directories: %v", err)
 	}
 	if len(files) >= 1 {
 		s := strings.Join(files, ", ")
-		t.Errorf("There are 'repo-' directories still present: " + s)
+		t.Errorf("There are 'repo-' directories still present: %s", s)
 	}
 
 	for i, contribution := range contributions {
 		if i == 0 && contribution.Count < 80 {
-			t.Errorf("Got wrong number of contributions for " + contribution.Project.Name)
+			t.Errorf("Got wrong number of contributions for %s", contribution.Project.Name)
 		} else if i == 1 && contribution.Count < 9 {
-			t.Errorf("Got wrong number of contributions for " + contribution.Project.Name)
+			t.Errorf("Got wrong number of contributions for %s", contribution.Project.Name)
 		} else if i == 2 && contribution.Count < 99 {
 			t.Logf("Ignoring potentially wrong number of contributions for %s due to live MediaWiki API flakiness", contribution.Project.Name)
 		} else if i == 3 && contribution.Count < 93 {
