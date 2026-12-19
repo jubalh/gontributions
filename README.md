@@ -11,11 +11,12 @@ This program lists your open source contributions.
 They get printed on your terminal when running the program.
 Additionally an HTML page gets created. There are some templates in the `templates` directory. Feel free to add your own and create a pull request to this repository.
 
-Sometimes upstream repositories disappear. And with it your contributions.
-Initially I wrote this program as a way to back up all the repositories I contributed to and get a list of my contributions.
-Either because I was proud of them, or because I might wanted to look at them again.
-In any case, I just like backups.
-From there the program grew, to create a small overview in HTML format so you could show the projects you contribute to to others.
+One reason I wrote this is to serve as a backup tool. Sometimes you contribute to a project and then upstream suddenly deletes the repository. *gontributions* keeps full local clones of your projects so that:
+
+* You still have your own copy of the code.
+* You can still count your commits and track your contributions.
+
+We want to track the various ways one can contribute to a project. Not just Git. But also other VCS like Mercurial, Bazaar. openSUSE and Debian specific packaging, and documentation via wiki edits.
 
 Please read [MEANING.md](MEANING.md) to learn more about what is tracked and how to interpret the information.
 
