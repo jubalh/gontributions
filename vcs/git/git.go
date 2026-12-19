@@ -31,9 +31,16 @@ func (g Git) GetWD() string {
 func (g Git) CloneRepo(url string, wd string) error {
 	local := util.LocalRepoName(url)
 
-	cmd := exec.Command("git", "clone", url, local)
+	cmd := exec.Command("git",
+		"-c", "http.lowSpeedLimit=1000",
+		"-c", "http.lowSpeedTime=30",
+		"clone", url, local,
+	)
 	cmd.Dir = wd
-	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_SSH_COMMAND=ssh -o BatchMode=yes")
+	cmd.Env = append(os.Environ(),
+		"GIT_TERMINAL_PROMPT=0",
+		"GIT_SSH_COMMAND=ssh -o BatchMode=yes -o ConnectTimeout=30 -o ServerAliveInterval=15 -o ServerAliveCountMax=3",
+	)
 	cmdOutput := &bytes.Buffer{}
 	cmdErr := &bytes.Buffer{}
 	cmd.Stdout = cmdOutput
@@ -54,9 +61,16 @@ func (g Git) CloneRepo(url string, wd string) error {
 func (g Git) UpdateRepo(url string, wd string) error {
 	local := util.LocalRepoName(url)
 
-	cmd := exec.Command("git", "pull")
+	cmd := exec.Command("git",
+		"-c", "http.lowSpeedLimit=1000",
+		"-c", "http.lowSpeedTime=30",
+		"pull",
+	)
 	cmd.Dir = filepath.Join(wd, local)
-	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_SSH_COMMAND=ssh -o BatchMode=yes")
+	cmd.Env = append(os.Environ(),
+		"GIT_TERMINAL_PROMPT=0",
+		"GIT_SSH_COMMAND=ssh -o BatchMode=yes -o ConnectTimeout=30 -o ServerAliveInterval=15 -o ServerAliveCountMax=3",
+	)
 	cmdOutput := &bytes.Buffer{}
 	cmdErr := &bytes.Buffer{}
 	cmd.Stdout = cmdOutput
