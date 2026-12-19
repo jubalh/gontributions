@@ -13,7 +13,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.22'
+          go-version: '1.23'
 
       - name: Verify formatting and tidy modules
         run: |
@@ -26,11 +26,10 @@ jobs:
           version: v1.60
 
   test:
-    name: Test (${{ matrix.os }}, Go ${{ matrix.go-version }})
+    name: Test (${{ matrix.os }})
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest]
-        go-version: ['1.22', '1.23']
     runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout code
@@ -39,7 +38,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: ${{ matrix.go-version }}
+          go-version: '1.23'
 
       - name: Vet
         run: go vet ./...
