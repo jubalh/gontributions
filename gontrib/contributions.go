@@ -46,9 +46,9 @@ func (l *SafeLogger) LogRepoError(action string, repo string, errMsg string, mod
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if strings.HasPrefix(errMsg, "\n") {
-		util.PrintInfoF(l.w, "%s %s:%s", mode, action, repo, errMsg)
+		util.PrintInfoF(l.w, "%s: %s%s", mode, action, repo, errMsg)
 	} else {
-		util.PrintInfoF(l.w, "%s %s: %s", mode, action, repo, errMsg)
+		util.PrintInfoF(l.w, "%s: %s - %s", mode, action, repo, errMsg)
 	}
 }
 
@@ -129,7 +129,7 @@ func scan(v vcs.VCS, repos []string, emails []string, out io.Writer, logger *Saf
 		}
 		path := filepath.Join(v.GetWD(), util.LocalRepoName(repo))
 		if !util.FileExists(path) {
-			logger.PrintInfoF("Repository %s does not exist locally", util.PiMildError, repo)
+			logger.PrintInfoF("Repository does not exist locally: %s", util.PiMildError, repo)
 			continue
 		}
 		for _, email := range emails {
@@ -199,7 +199,7 @@ Loop_obs:
 		}
 		obsPath := filepath.Join("repos-obs", obsEntry.Repo)
 		if !util.FileExists(obsPath) {
-			logger.PrintInfoF("OBS repository %s does not exist locally", util.PiMildError, obsEntry.Repo)
+			logger.PrintInfoF("OBS repository does not exist locally: %s", util.PiMildError, obsEntry.Repo)
 			continue
 		}
 		for _, email := range emails {
