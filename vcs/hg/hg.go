@@ -95,6 +95,6 @@ func (h Hg) Count(path string, email string) (count int, err error) {
 		return
 	}
 
-	count = strings.Count((string(cmdOutput.Bytes())), "\n")
+	count = strings.Count(cmdOutput.String(), "\n")
 	return
 }
