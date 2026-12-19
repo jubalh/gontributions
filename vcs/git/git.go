@@ -2,6 +2,7 @@ package git
 
 import (
 	"bytes"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -32,6 +33,7 @@ func (g Git) CloneRepo(url string, wd string) error {
 
 	cmd := exec.Command("git", "clone", url, local)
 	cmd.Dir = wd
+	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_SSH_COMMAND=ssh -o BatchMode=yes")
 	cmdOutput := &bytes.Buffer{}
 	cmdErr := &bytes.Buffer{}
 	cmd.Stdout = cmdOutput
@@ -54,6 +56,7 @@ func (g Git) UpdateRepo(url string, wd string) error {
 
 	cmd := exec.Command("git", "pull")
 	cmd.Dir = filepath.Join(wd, local)
+	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_SSH_COMMAND=ssh -o BatchMode=yes")
 	cmdOutput := &bytes.Buffer{}
 	cmdErr := &bytes.Buffer{}
 	cmd.Stdout = cmdOutput

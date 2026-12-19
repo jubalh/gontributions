@@ -2,6 +2,7 @@ package hg
 
 import (
 	"bytes"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -30,8 +31,9 @@ func (h Hg) GetWD() string {
 func (h Hg) CloneRepo(url string, wd string) error {
 	local := util.LocalRepoName(url)
 
-	cmd := exec.Command("hg", "clone", url, local)
+	cmd := exec.Command("hg", "--noninteractive", "clone", url, local)
 	cmd.Dir = wd
+	cmd.Env = append(os.Environ(), "HGPLAIN=1")
 	cmdOutput := &bytes.Buffer{}
 	cmdErr := &bytes.Buffer{}
 	cmd.Stdout = cmdOutput
@@ -53,8 +55,9 @@ func (h Hg) UpdateRepo(url string, wd string) error {
 	local := util.LocalRepoName(url)
 
 	// we need a 'hg pull -u' for 'hg pull' and 'hg update' here
-	cmd := exec.Command("hg", "pull", "-u")
+	cmd := exec.Command("hg", "--noninteractive", "pull", "-u")
 	cmd.Dir = filepath.Join(wd, local)
+	cmd.Env = append(os.Environ(), "HGPLAIN=1")
 	cmdOutput := &bytes.Buffer{}
 	cmdErr := &bytes.Buffer{}
 	cmd.Stdout = cmdOutput

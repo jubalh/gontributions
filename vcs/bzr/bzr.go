@@ -2,6 +2,7 @@ package bzr
 
 import (
 	"bytes"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -32,6 +33,7 @@ func (b Bzr) CloneRepo(url string, wd string) error {
 
 	cmd := exec.Command("bzr", "branch", url, local)
 	cmd.Dir = wd
+	cmd.Env = append(os.Environ(), "BZR_SSH=ssh -o BatchMode=yes")
 	cmdOutput := &bytes.Buffer{}
 	cmdErr := &bytes.Buffer{}
 	cmd.Stdout = cmdOutput
@@ -54,6 +56,7 @@ func (b Bzr) UpdateRepo(url string, wd string) error {
 
 	cmd := exec.Command("bzr", "pull")
 	cmd.Dir = filepath.Join(wd, local)
+	cmd.Env = append(os.Environ(), "BZR_SSH=ssh -o BatchMode=yes")
 	cmdOutput := &bytes.Buffer{}
 	cmdErr := &bytes.Buffer{}
 	cmd.Stdout = cmdOutput
