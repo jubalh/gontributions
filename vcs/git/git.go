@@ -2,10 +2,12 @@ package git
 
 import (
 	"bytes"
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/jubalh/gontributions/util"
 )
@@ -31,7 +33,10 @@ func (g Git) GetWD() string {
 func (g Git) CloneRepo(url string, wd string) error {
 	local := util.LocalRepoName(url)
 
-	cmd := exec.Command("git", "clone", url, local)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+
+	cmd := exec.CommandContext(ctx, "git", "clone", url, local)
 	cmd.Dir = wd
 	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_SSH_COMMAND=ssh -o BatchMode=yes")
 	cmdOutput := &bytes.Buffer{}
@@ -54,7 +59,10 @@ func (g Git) CloneRepo(url string, wd string) error {
 func (g Git) UpdateRepo(url string, wd string) error {
 	local := util.LocalRepoName(url)
 
-	cmd := exec.Command("git", "pull")
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+
+	cmd := exec.CommandContext(ctx, "git", "pull")
 	cmd.Dir = filepath.Join(wd, local)
 	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_SSH_COMMAND=ssh -o BatchMode=yes")
 	cmdOutput := &bytes.Buffer{}

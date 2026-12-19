@@ -2,11 +2,13 @@ package obs
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/jubalh/gontributions/util"
 )
@@ -36,7 +38,10 @@ func GetLatestRepo(info OpenBuildService) error {
 
 // checkoutRepo checks out a new OBS repo.
 func checkoutRepo(info OpenBuildService) error {
-	cmd := exec.Command("osc", "-A", info.Apiurl, "co", info.Repo)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+
+	cmd := exec.CommandContext(ctx, "osc", "-A", info.Apiurl, "co", info.Repo)
 	cmd.Dir = "repos-obs"
 	cmdOutput := &bytes.Buffer{}
 	cmdErr := &bytes.Buffer{}
@@ -56,7 +61,10 @@ func checkoutRepo(info OpenBuildService) error {
 
 // updateRepo gets the latest changes from an existing OBS repo.
 func updateRepo(info OpenBuildService) error {
-	cmd := exec.Command("osc", "up")
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+
+	cmd := exec.CommandContext(ctx, "osc", "up")
 	cmd.Dir = filepath.Join("repos-obs", info.Repo)
 	cmdOutput := &bytes.Buffer{}
 	cmdErr := &bytes.Buffer{}

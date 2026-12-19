@@ -2,10 +2,12 @@ package hg
 
 import (
 	"bytes"
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/jubalh/gontributions/util"
 )
@@ -31,7 +33,10 @@ func (h Hg) GetWD() string {
 func (h Hg) CloneRepo(url string, wd string) error {
 	local := util.LocalRepoName(url)
 
-	cmd := exec.Command("hg", "--noninteractive", "clone", url, local)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+
+	cmd := exec.CommandContext(ctx, "hg", "--noninteractive", "clone", url, local)
 	cmd.Dir = wd
 	cmd.Env = append(os.Environ(), "HGPLAIN=1")
 	cmdOutput := &bytes.Buffer{}
@@ -54,8 +59,11 @@ func (h Hg) CloneRepo(url string, wd string) error {
 func (h Hg) UpdateRepo(url string, wd string) error {
 	local := util.LocalRepoName(url)
 
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+
 	// we need a 'hg pull -u' for 'hg pull' and 'hg update' here
-	cmd := exec.Command("hg", "--noninteractive", "pull", "-u")
+	cmd := exec.CommandContext(ctx, "hg", "--noninteractive", "pull", "-u")
 	cmd.Dir = filepath.Join(wd, local)
 	cmd.Env = append(os.Environ(), "HGPLAIN=1")
 	cmdOutput := &bytes.Buffer{}
