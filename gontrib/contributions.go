@@ -3,8 +3,10 @@ package gontrib
 import (
 	"bufio"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/jubalh/gontributions/util"
 	"github.com/jubalh/gontributions/vcs"
@@ -48,6 +50,14 @@ type Contribution struct {
 	Count   int
 }
 
+func logRepoError(w io.Writer, action string, repo string, errMsg string, mode int) {
+	if strings.HasPrefix(errMsg, "\n") {
+		util.PrintInfoF(w, "%s %s:%s", mode, action, repo, errMsg)
+	} else {
+		util.PrintInfoF(w, "%s %s: %s", mode, action, repo, errMsg)
+	}
+}
+
 // scan is a helper function for ScanContributions which takes care of the git part
 func scan(v vcs.VCS, repos []string, emails []string) (int, error) {
 	var sum int
@@ -57,20 +67,17 @@ func scan(v vcs.VCS, repos []string, emails []string) (int, error) {
 			err := vcs.GetLatestRepo(repo, v)
 			// if err only update error, but repo is there then still count commits
 			if err != nil {
-				stop := true
-				if cerr, ok := err.(*util.RepoError); ok {
+				var cerr *util.RepoError
+				if errors.As(err, &cerr) {
 					if cerr.Update {
-						util.PrintInfoF(logwriter, "Cannot update repo %s: %s", util.PiMildError, repo, cerr.Error())
-						stop = false
+						logRepoError(logwriter, "Cannot update repo", repo, cerr.Error(), util.PiMildError)
 					} else if cerr.Clone {
-						util.PrintInfoF(logwriter, "Cannot checkout repo %s: %s", util.PiMildError, repo, cerr.Error())
+						logRepoError(logwriter, "Cannot checkout repo", repo, cerr.Error(), util.PiMildError)
+						continue
 					}
-					//TODO maybe check for cerr.Clone instead of using stop and the general error message
 				} else {
-					util.PrintInfoF(logwriter, "Problem loading repo %s: %s", util.PiMildError, repo, err.Error())
-				}
-				if stop == true {
-					return 0, err
+					logRepoError(logwriter, "Problem loading repo", repo, err.Error(), util.PiMildError)
+					continue
 				}
 			}
 		}
@@ -126,20 +133,17 @@ Loop_obs:
 		if PullSources {
 			err := obs.GetLatestRepo(obsEntry)
 			if err != nil {
-				stop := true
-				if cerr, ok := err.(*util.RepoError); ok {
+				var cerr *util.RepoError
+				if errors.As(err, &cerr) {
 					if cerr.Update {
-						util.PrintInfoF(logwriter, "Cannot update repo %s: %s", util.PiMildError, obsEntry.Repo, cerr.Error())
-						stop = false
+						logRepoError(logwriter, "Cannot update repo", obsEntry.Repo, cerr.Error(), util.PiMildError)
 					} else if cerr.Clone {
-						util.PrintInfoF(logwriter, "Cannot checkout repo %s: %s", util.PiMildError, obsEntry.Repo, cerr.Error())
+						logRepoError(logwriter, "Cannot checkout repo", obsEntry.Repo, cerr.Error(), util.PiMildError)
+						continue
 					}
-					//TODO maybe check for cerr.Clone instead of using stop and the general error message
 				} else {
-					util.PrintInfoF(logwriter, "Problem loading repo %s: %s", util.PiMildError, obsEntry.Repo, err.Error())
-				}
-				if stop == true {
-					return 0, err
+					logRepoError(logwriter, "Problem loading repo", obsEntry.Repo, err.Error(), util.PiMildError)
+					continue
 				}
 			}
 		}
@@ -150,7 +154,7 @@ Loop_obs:
 					util.PrintInfoF(logwriter, "OBS %s: No .changes file found", util.PiMildError, obsEntry.Repo)
 					break Loop_obs
 				}
-				util.PrintInfoF(logwriter, "OBS %s: %s", util.PiError, obsEntry.Repo, err.Error())
+				logRepoError(logwriter, "OBS", obsEntry.Repo, err.Error(), util.PiError)
 			}
 
 			if obsCount != 0 {
@@ -206,6 +210,7 @@ func ScanContributions(configuration Configuration) ([]Contribution, error) {
 	}
 	defer logfile.Close()
 	logwriter = bufio.NewWriter(logfile)
+	defer logwriter.Flush()
 
 	binary := checkNeededBinaries()
 	printBinaryInfos(binary)

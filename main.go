@@ -150,7 +150,7 @@ func main() {
 	app.Action = run
 
 	err := app.Run(os.Args)
-	if err != nil {
+	if err != nil && err.Error() != "" {
 		fmt.Println(err.Error())
 	}
 }
@@ -231,7 +231,7 @@ func run(ctx *cli.Context) error {
 	contributions, err := gontrib.ScanContributions(configuration)
 	if err != nil {
 		util.PrintInfo(os.Stderr, err.Error(), util.PiError)
-		return cli.Exit(err.Error(), 1)
+		return cli.Exit("", 1)
 	}
 
 	// define output
