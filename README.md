@@ -96,10 +96,8 @@ Display:
 - [x] number of commits/contributions
 
 ## Contribute
-There are some features that would be nice to have, but I don't need them myself. I created [issues](https://github.com/jubalh/gontributions/issues) about them.
-Feel free to work on them or implement your own ideas.
-
-You might want to read [HACKING.md](HACKING.md).
+Feel free to work on [issues](https://github.com/jubalh/gontributions/issues) or implement your own ideas.
+To contribute built-in templates, add your HTML file to the `templates/` directory (they are compiled into the binary automatically via `//go:embed`).
 
 ## FAQ
 **Does it have to be Open Source?**
