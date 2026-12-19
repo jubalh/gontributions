@@ -1,8 +1,8 @@
-//go:generate go-bindata -pkg main -o default-templates-bindata.go templates/
 package main
 
 import (
 	"bufio"
+	"embed"
 	"encoding/json"
 	"fmt"
 	"html/template"
@@ -20,6 +20,9 @@ import (
 	"github.com/jubalh/gontributions/vcs/mediawiki"
 	"github.com/jubalh/gontributions/vcs/obs"
 )
+
+//go:embed templates/*.html
+var templateFS embed.FS
 
 // Summary hold the overall nr of contributions and projects
 // we do it like this so we can calculate here, in templates its not supported
@@ -157,9 +160,9 @@ func getTemplateOrExitError(ctx *cli.Context) (string, error) {
 	templateName := ctx.GlobalString("template")
 
 	// if it does not contain a dot it is an internal template, from the assets
-	if strings.Contains(templateName, ".") == false {
+	if !strings.Contains(templateName, ".") {
 		// Use asset
-		data, err := Asset(filepath.Join(templateAssetFolderName, templateName) + ".html")
+		data, err := templateFS.ReadFile(filepath.Join(templateAssetFolderName, templateName) + ".html")
 		if err != nil {
 			return "", cli.NewExitError(err.Error(), 1)
 		}
@@ -276,13 +279,16 @@ func cmdExconf(c *cli.Context) error {
 }
 
 func cmdListTemplates(c *cli.Context) error {
-	internalTemplates, err := AssetDir(templateAssetFolderName)
+	entries, err := templateFS.ReadDir(templateAssetFolderName)
 	if err != nil {
 		return err
 	}
 
-	for _, t := range internalTemplates {
-		fmt.Println(t[:strings.Index(t, ".")])
+	for _, entry := range entries {
+		name := entry.Name()
+		if !entry.IsDir() && strings.HasSuffix(name, ".html") {
+			fmt.Println(strings.TrimSuffix(name, ".html"))
+		}
 	}
 	return nil
 }
@@ -290,7 +296,7 @@ func cmdListTemplates(c *cli.Context) error {
 func cmdShowTemplate(c *cli.Context) error {
 	template := c.String("name")
 
-	data, err := Asset(filepath.Join(templateAssetFolderName, template) + ".html")
+	data, err := templateFS.ReadFile(filepath.Join(templateAssetFolderName, template) + ".html")
 	if err != nil {
 		return err
 	}
