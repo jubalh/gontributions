@@ -2,12 +2,15 @@ package gontrib
 
 import (
 	"bufio"
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"sync"
 
 	"github.com/jubalh/gontributions/util"
 	"github.com/jubalh/gontributions/vcs"
@@ -20,7 +23,40 @@ import (
 
 // From contributions.go
 var PullSources bool
-var logwriter *bufio.Writer
+
+// SafeLogger provides mutex-synchronized logging to an underlying buffered writer.
+type SafeLogger struct {
+	mu sync.Mutex
+	w  *bufio.Writer
+}
+
+func (l *SafeLogger) PrintInfo(msg string, mode int) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	util.PrintInfo(l.w, msg, mode)
+}
+
+func (l *SafeLogger) PrintInfoF(format string, mode int, args ...interface{}) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	util.PrintInfoF(l.w, format, mode, args...)
+}
+
+func (l *SafeLogger) LogRepoError(action string, repo string, errMsg string, mode int) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if strings.HasPrefix(errMsg, "\n") {
+		util.PrintInfoF(l.w, "%s %s:%s", mode, action, repo, errMsg)
+	} else {
+		util.PrintInfoF(l.w, "%s %s: %s", mode, action, repo, errMsg)
+	}
+}
+
+func (l *SafeLogger) Flush() error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.w.Flush()
+}
 
 // Project hold all important information
 // about a project.
@@ -68,19 +104,11 @@ func (c Contribution) Years() string {
 	return fmt.Sprintf("%d–%d", c.FirstYear, c.LastYear)
 }
 
-func logRepoError(w io.Writer, action string, repo string, errMsg string, mode int) {
-	if strings.HasPrefix(errMsg, "\n") {
-		util.PrintInfoF(w, "%s %s:%s", mode, action, repo, errMsg)
-	} else {
-		util.PrintInfoF(w, "%s %s: %s", mode, action, repo, errMsg)
-	}
-}
-
 // scan is a helper function for ScanContributions which takes care of the git part
-func scan(v vcs.VCS, repos []string, emails []string) (vcs.Stats, error) {
+func scan(v vcs.VCS, repos []string, emails []string, out io.Writer, logger *SafeLogger) (vcs.Stats, error) {
 	var total vcs.Stats
 	for _, repo := range repos {
-		util.PrintInfo(os.Stdout, "Working on "+repo, util.PiTask)
+		util.PrintInfo(out, "Working on "+repo, util.PiTask)
 		if PullSources {
 			err := vcs.GetLatestRepo(repo, v)
 			// if err only update error, but repo is there then still count commits
@@ -88,20 +116,20 @@ func scan(v vcs.VCS, repos []string, emails []string) (vcs.Stats, error) {
 				var cerr *util.RepoError
 				if errors.As(err, &cerr) {
 					if cerr.Update {
-						logRepoError(logwriter, "Cannot update repo", repo, cerr.Error(), util.PiMildError)
+						logger.LogRepoError("Cannot update repo", repo, cerr.Error(), util.PiMildError)
 					} else if cerr.Clone {
-						logRepoError(logwriter, "Cannot checkout repo", repo, cerr.Error(), util.PiMildError)
+						logger.LogRepoError("Cannot checkout repo", repo, cerr.Error(), util.PiMildError)
 						continue
 					}
 				} else {
-					logRepoError(logwriter, "Problem loading repo", repo, err.Error(), util.PiMildError)
+					logger.LogRepoError("Problem loading repo", repo, err.Error(), util.PiMildError)
 					continue
 				}
 			}
 		}
 		path := filepath.Join(v.GetWD(), util.LocalRepoName(repo))
 		if !util.FileExists(path) {
-			util.PrintInfoF(logwriter, "Repository %s does not exist locally", util.PiMildError, repo)
+			logger.PrintInfoF("Repository %s does not exist locally", util.PiMildError, repo)
 			continue
 		}
 		for _, email := range emails {
@@ -111,7 +139,7 @@ func scan(v vcs.VCS, repos []string, emails []string) (vcs.Stats, error) {
 			}
 
 			if stats.Count != 0 {
-				util.PrintInfoF(os.Stdout, "%s: %d commits", util.PiResult, email, stats.Count)
+				util.PrintInfoF(out, "%s: %d commits", util.PiResult, email, stats.Count)
 				total.Merge(stats)
 			}
 		}
@@ -120,25 +148,25 @@ func scan(v vcs.VCS, repos []string, emails []string) (vcs.Stats, error) {
 }
 
 // scanWiki is a helper function for ScanContributions which takes care of the MediaWiki part
-func scanWiki(project Project) vcs.Stats {
+func scanWiki(project Project, out io.Writer, logger *SafeLogger) vcs.Stats {
 	var total vcs.Stats
 	for _, wiki := range project.MediaWikis {
-		util.PrintInfoF(os.Stdout, "Working on MediaWiki %s as %s", util.PiTask, wiki.BaseUrl, wiki.User)
+		util.PrintInfoF(out, "Working on MediaWiki %s as %s", util.PiTask, wiki.BaseUrl, wiki.User)
 
 		wikiCount, err := mediawiki.GetUserEdits(wiki.BaseUrl, wiki.User)
 		if err != nil {
 			if errors.Is(err, mediawiki.ErrInvalidURL) {
-				util.PrintInfoF(logwriter, "MediaWiki %s (%s): %s", util.PiMildError, wiki.BaseUrl, wiki.User, err.Error())
+				logger.PrintInfoF("MediaWiki %s (%s): %s", util.PiMildError, wiki.BaseUrl, wiki.User, err.Error())
 			} else {
-				util.PrintInfoF(logwriter, "MediaWiki %s (%s): %s", util.PiError, wiki.BaseUrl, wiki.User, err.Error())
+				logger.PrintInfoF("MediaWiki %s (%s): %s", util.PiError, wiki.BaseUrl, wiki.User, err.Error())
 			}
 			continue
 		}
 
 		if wikiCount == 0 {
-			util.PrintInfoF(logwriter, "No edits for user %s at %s", util.PiMildError, wiki.User, wiki.BaseUrl)
+			logger.PrintInfoF("No edits for user %s at %s", util.PiMildError, wiki.User, wiki.BaseUrl)
 		} else {
-			util.PrintInfoF(os.Stdout, "%d edits", util.PiResult, wikiCount)
+			util.PrintInfoF(out, "%d edits", util.PiResult, wikiCount)
 			total.Count += wikiCount
 		}
 	}
@@ -146,11 +174,11 @@ func scanWiki(project Project) vcs.Stats {
 }
 
 // scanOBS is a helper function for ScanContributions which takes care of the OBS part
-func scanOBS(project Project, emails []string) (vcs.Stats, error) {
+func scanOBS(project Project, emails []string, out io.Writer, logger *SafeLogger) (vcs.Stats, error) {
 	var total vcs.Stats
 Loop_obs:
 	for _, obsEntry := range project.Obs {
-		util.PrintInfo(os.Stdout, "Working on "+obsEntry.Repo, util.PiTask)
+		util.PrintInfo(out, "Working on "+obsEntry.Repo, util.PiTask)
 
 		if PullSources {
 			err := obs.GetLatestRepo(obsEntry)
@@ -158,34 +186,34 @@ Loop_obs:
 				var cerr *util.RepoError
 				if errors.As(err, &cerr) {
 					if cerr.Update {
-						logRepoError(logwriter, "Cannot update repo", obsEntry.Repo, cerr.Error(), util.PiMildError)
+						logger.LogRepoError("Cannot update repo", obsEntry.Repo, cerr.Error(), util.PiMildError)
 					} else if cerr.Clone {
-						logRepoError(logwriter, "Cannot checkout repo", obsEntry.Repo, cerr.Error(), util.PiMildError)
+						logger.LogRepoError("Cannot checkout repo", obsEntry.Repo, cerr.Error(), util.PiMildError)
 						continue
 					}
 				} else {
-					logRepoError(logwriter, "Problem loading repo", obsEntry.Repo, err.Error(), util.PiMildError)
+					logger.LogRepoError("Problem loading repo", obsEntry.Repo, err.Error(), util.PiMildError)
 					continue
 				}
 			}
 		}
 		obsPath := filepath.Join("repos-obs", obsEntry.Repo)
 		if !util.FileExists(obsPath) {
-			util.PrintInfoF(logwriter, "OBS repository %s does not exist locally", util.PiMildError, obsEntry.Repo)
+			logger.PrintInfoF("OBS repository %s does not exist locally", util.PiMildError, obsEntry.Repo)
 			continue
 		}
 		for _, email := range emails {
 			stats, err := obs.CountCommits(obsPath, email)
 			if err != nil {
 				if err == obs.ErrNoChangesFileFound {
-					util.PrintInfoF(logwriter, "OBS %s: No .changes file found", util.PiMildError, obsEntry.Repo)
+					logger.PrintInfoF("OBS %s: No .changes file found", util.PiMildError, obsEntry.Repo)
 					break Loop_obs
 				}
-				logRepoError(logwriter, "OBS", obsEntry.Repo, err.Error(), util.PiError)
+				logger.LogRepoError("OBS", obsEntry.Repo, err.Error(), util.PiError)
 			}
 
 			if stats.Count != 0 {
-				util.PrintInfoF(os.Stdout, "%s: %d changes", util.PiResult, email, stats.Count)
+				util.PrintInfoF(out, "%s: %d changes", util.PiResult, email, stats.Count)
 				total.Merge(stats)
 			}
 		}
@@ -219,15 +247,15 @@ func checkNeededBinaries() (map[string]bool, error) {
 	return m, nil
 }
 
-func printBinaryInfos(binary map[string]bool) {
+func printBinaryInfos(binary map[string]bool, logger *SafeLogger) {
 	if !binary["git"] {
-		util.PrintInfo(logwriter, "git is not installed. git repositories will be skipped", util.PiMildError)
+		logger.PrintInfo("git is not installed. git repositories will be skipped", util.PiMildError)
 	}
 	if !binary["hg"] {
-		util.PrintInfo(logwriter, "hg is not installed. Mercurial repositories will be skipped", util.PiMildError)
+		logger.PrintInfo("hg is not installed. Mercurial repositories will be skipped", util.PiMildError)
 	}
 	if !binary["osc"] {
-		util.PrintInfo(logwriter, "osc is not installed. osc repositories will be skipped", util.PiMildError)
+		logger.PrintInfo("osc is not installed. osc repositories will be skipped", util.PiMildError)
 	}
 }
 
@@ -236,78 +264,112 @@ func printBinaryInfos(binary map[string]bool) {
 // which contain of a project, how often a user contributed to it and
 // description of the project.
 func ScanContributions(configuration Configuration) ([]Contribution, error) {
-	contributions := []Contribution{}
-
 	logfile, err := os.Create("errors.log")
 	if err != nil {
 		return nil, err
 	}
 	defer logfile.Close()
-	logwriter = bufio.NewWriter(logfile)
-	defer logwriter.Flush()
+
+	safeLog := &SafeLogger{w: bufio.NewWriter(logfile)}
+	defer safeLog.Flush()
 
 	binary, err := checkNeededBinaries()
 	if err != nil {
 		return nil, err
 	}
-	printBinaryInfos(binary)
+	printBinaryInfos(binary, safeLog)
 
-	for _, project := range configuration.Projects {
-		var projectStats vcs.Stats
+	numProjects := len(configuration.Projects)
+	results := make([]Contribution, numProjects)
 
-		if binary["git"] {
-			g := git.NewGit()
-			stats, err := scan(g, project.Gitrepos, configuration.Emails)
-			if err != nil {
-				util.PrintInfoF(logwriter, "Error scanning project %s: %s", util.PiError, project.Name, err.Error())
-				return nil, err
+	// Bounded worker pool concurrency limit (max 6 workers)
+	maxWorkers := 6
+	if n := runtime.NumCPU(); n > 0 && n < maxWorkers {
+		maxWorkers = n
+	}
+	sem := make(chan struct{}, maxWorkers)
+
+	var wg sync.WaitGroup
+	var stdoutMu sync.Mutex
+
+	for i, project := range configuration.Projects {
+		wg.Add(1)
+		go func(idx int, p Project) {
+			defer wg.Done()
+			sem <- struct{}{}
+			defer func() { <-sem }()
+
+			var projectBuf bytes.Buffer
+			var projectStats vcs.Stats
+
+			if binary["git"] {
+				g := git.NewGit()
+				stats, err := scan(g, p.Gitrepos, configuration.Emails, &projectBuf, safeLog)
+				if err != nil {
+					safeLog.PrintInfoF("Error scanning project %s: %s", util.PiError, p.Name, err.Error())
+				} else {
+					projectStats.Merge(stats)
+				}
 			}
-			projectStats.Merge(stats)
-		}
 
-		if binary["hg"] {
-			h := hg.NewHg()
-			stats, err := scan(h, project.Hgrepos, configuration.Emails)
-			if err != nil {
-				util.PrintInfoF(logwriter, "Error scanning project %s: %s", util.PiError, project.Name, err.Error())
-				return nil, err
+			if binary["hg"] {
+				h := hg.NewHg()
+				stats, err := scan(h, p.Hgrepos, configuration.Emails, &projectBuf, safeLog)
+				if err != nil {
+					safeLog.PrintInfoF("Error scanning project %s: %s", util.PiError, p.Name, err.Error())
+				} else {
+					projectStats.Merge(stats)
+				}
 			}
-			projectStats.Merge(stats)
-		}
 
-		if binary["debian"] {
-			d := debian.NewDebian()
-			stats, err := scan(d, project.Debian, configuration.Emails)
-			if err != nil {
-				util.PrintInfoF(logwriter, "Error scanning project %s: %s", util.PiError, project.Name, err.Error())
-				return nil, err
+			if binary["debian"] {
+				d := debian.NewDebian()
+				stats, err := scan(d, p.Debian, configuration.Emails, &projectBuf, safeLog)
+				if err != nil {
+					safeLog.PrintInfoF("Error scanning project %s: %s", util.PiError, p.Name, err.Error())
+				} else {
+					projectStats.Merge(stats)
+				}
 			}
-			projectStats.Merge(stats)
-		}
 
-		if binary["osc"] {
-			stats, err := scanOBS(project, configuration.Emails)
-			if err != nil {
-				util.PrintInfoF(logwriter, "Error scanning project %s: %s", util.PiError, project.Name, err.Error())
-				return nil, err
+			if binary["osc"] {
+				stats, err := scanOBS(p, configuration.Emails, &projectBuf, safeLog)
+				if err != nil {
+					safeLog.PrintInfoF("Error scanning project %s: %s", util.PiError, p.Name, err.Error())
+				} else {
+					projectStats.Merge(stats)
+				}
 			}
-			projectStats.Merge(stats)
-		}
 
-		wikiStats := scanWiki(project)
-		projectStats.Merge(wikiStats)
+			wikiStats := scanWiki(p, &projectBuf, safeLog)
+			projectStats.Merge(wikiStats)
 
-		if projectStats.Count > 0 {
-			c := Contribution{
-				Project:   project,
-				Count:     projectStats.Count,
-				FirstYear: projectStats.FirstYear,
-				LastYear:  projectStats.LastYear,
+			// Print project console output atomically to prevent interleaving
+			if projectBuf.Len() > 0 {
+				stdoutMu.Lock()
+				os.Stdout.Write(projectBuf.Bytes())
+				stdoutMu.Unlock()
 			}
+
+			if projectStats.Count > 0 {
+				results[idx] = Contribution{
+					Project:   p,
+					Count:     projectStats.Count,
+					FirstYear: projectStats.FirstYear,
+					LastYear:  projectStats.LastYear,
+				}
+			}
+		}(i, project)
+	}
+
+	wg.Wait()
+
+	contributions := make([]Contribution, 0, numProjects)
+	for _, c := range results {
+		if c.Count > 0 {
 			contributions = append(contributions, c)
 		}
 	}
 
-	logwriter.Flush()
 	return contributions, nil
 }
