@@ -230,9 +230,9 @@
                             {{ end }}
                         </h2>
                         {{ if gt .Count 1 }}
-                        <em>{{ .Count }} contributions</em>
+                        <em>{{ .Count }} contributions{{ if .Years }} ({{ .Years }}){{ end }}</em>
                         {{ else }}
-                        <em>{{ .Count }} contribution</em>
+                        <em>{{ .Count }} contribution{{ if .Years }} ({{ .Years }}){{ end }}</em>
                         {{ end }}
                     </section>
                 </div>

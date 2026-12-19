@@ -21,6 +21,10 @@
 				{{ .Project.Description }}
 				<br/>
 				{{ end }}
+				{{ if .Years }}
+				Years: {{ .Years }}
+				<br/>
+				{{ end }}
 				{{ if gt .Count 1 }}
 					{{ .Count }} contributions
 				{{ else }}

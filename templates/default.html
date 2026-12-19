@@ -7,9 +7,9 @@
 		<ul>
 		{{ range .Contributions }}
 			{{ if gt .Count 1 }}
-				<li>{{ .Project.Name }}: {{ .Count }} contributions</li>
+				<li>{{ .Project.Name }}: {{ .Count }} contributions{{ if .Years }} ({{ .Years }}){{ end }}</li>
 			{{ else }}
-				<li>{{ .Project.Name }}: {{ .Count }} contributions</li>
+				<li>{{ .Project.Name }}: {{ .Count }} contribution{{ if .Years }} ({{ .Years }}){{ end }}</li>
 			{{ end }}
 		{{ end }}
 		</ul>
