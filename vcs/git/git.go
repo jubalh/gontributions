@@ -5,9 +5,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/jubalh/gontributions/util"
+	"github.com/jubalh/gontributions/vcs"
 )
 
 // Git is the type to work with git repos.
@@ -89,9 +91,9 @@ func (g Git) UpdateRepo(url string, wd string) error {
 
 // Count returns how often email occurs in the log for
 // the git repository at url.
-func (g Git) Count(path string, email string) (count int, err error) {
+func (g Git) Count(path string, email string) (stats vcs.Stats, err error) {
 	authorSwitch := "--author=" + email
-	cmd := exec.Command("git", "log", "--pretty=tformat:%s", authorSwitch)
+	cmd := exec.Command("git", "log", "--pretty=tformat:%as", authorSwitch)
 	cmd.Dir = path
 	cmdOutput := &bytes.Buffer{}
 	cmd.Stdout = cmdOutput
@@ -100,6 +102,27 @@ func (g Git) Count(path string, email string) (count int, err error) {
 		return
 	}
 
-	count = strings.Count(cmdOutput.String(), "\n")
-	return
+	trimmed := strings.TrimSpace(cmdOutput.String())
+	if trimmed == "" {
+		return stats, nil
+	}
+
+	lines := strings.Split(trimmed, "\n")
+	stats.Count = len(lines)
+
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if len(line) >= 4 {
+			if y, err := strconv.Atoi(line[:4]); err == nil && y > 1970 && y < 2100 {
+				if stats.FirstYear == 0 || y < stats.FirstYear {
+					stats.FirstYear = y
+				}
+				if stats.LastYear == 0 || y > stats.LastYear {
+					stats.LastYear = y
+				}
+			}
+		}
+	}
+
+	return stats, nil
 }

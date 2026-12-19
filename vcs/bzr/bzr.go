@@ -5,9 +5,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/jubalh/gontributions/util"
+	"github.com/jubalh/gontributions/vcs"
 )
 
 // Bzr is the type to work with bazaar repos.
@@ -75,9 +77,9 @@ func (b Bzr) UpdateRepo(url string, wd string) error {
 
 // Count returns how often email occurs in the log for
 // the Bazaar repository at url.
-func (b Bzr) Count(path string, email string) (count int, err error) {
+func (b Bzr) Count(path string, email string) (stats vcs.Stats, err error) {
 	authorSwitch := "--match-author=" + email
-	cmd := exec.Command("bzr", "log", "--short", authorSwitch)
+	cmd := exec.Command("bzr", "log", "--line", authorSwitch)
 	cmd.Dir = path
 	cmdOutput := &bytes.Buffer{}
 	cmd.Stdout = cmdOutput
@@ -86,6 +88,29 @@ func (b Bzr) Count(path string, email string) (count int, err error) {
 		return
 	}
 
-	count = strings.Count(cmdOutput.String(), "\n")
-	return
+	trimmed := strings.TrimSpace(cmdOutput.String())
+	if trimmed == "" {
+		return stats, nil
+	}
+
+	lines := strings.Split(trimmed, "\n")
+	stats.Count = len(lines)
+
+	for _, line := range lines {
+		for _, part := range strings.Fields(line) {
+			if len(part) >= 4 && strings.Contains(part, "-") {
+				sub := strings.Split(part, "-")[0]
+				if y, err := strconv.Atoi(sub); err == nil && y > 1970 && y < 2100 {
+					if stats.FirstYear == 0 || y < stats.FirstYear {
+						stats.FirstYear = y
+					}
+					if stats.LastYear == 0 || y > stats.LastYear {
+						stats.LastYear = y
+					}
+				}
+			}
+		}
+	}
+
+	return stats, nil
 }

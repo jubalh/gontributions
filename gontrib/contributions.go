@@ -45,10 +45,27 @@ type Configuration struct {
 }
 
 // Contribution holds the Projects the user
-// contributed to and a the ammounts of contributions
+// contributed to and the amounts of contributions and year range.
 type Contribution struct {
-	Project Project
-	Count   int
+	Project   Project
+	Count     int
+	FirstYear int
+	LastYear  int
+}
+
+// Years returns a formatted string representing the contribution year range.
+// Examples: "2016–2024", "2023", or "" if no years are recorded.
+func (c Contribution) Years() string {
+	if c.FirstYear == 0 && c.LastYear == 0 {
+		return ""
+	}
+	if c.FirstYear == c.LastYear || c.LastYear == 0 {
+		return fmt.Sprintf("%d", c.FirstYear)
+	}
+	if c.FirstYear == 0 {
+		return fmt.Sprintf("%d", c.LastYear)
+	}
+	return fmt.Sprintf("%d–%d", c.FirstYear, c.LastYear)
 }
 
 func logRepoError(w io.Writer, action string, repo string, errMsg string, mode int) {
@@ -60,8 +77,8 @@ func logRepoError(w io.Writer, action string, repo string, errMsg string, mode i
 }
 
 // scan is a helper function for ScanContributions which takes care of the git part
-func scan(v vcs.VCS, repos []string, emails []string) (int, error) {
-	var sum int
+func scan(v vcs.VCS, repos []string, emails []string) (vcs.Stats, error) {
+	var total vcs.Stats
 	for _, repo := range repos {
 		util.PrintInfo(os.Stdout, "Working on "+repo, util.PiTask)
 		if PullSources {
@@ -84,23 +101,23 @@ func scan(v vcs.VCS, repos []string, emails []string) (int, error) {
 		}
 		for _, email := range emails {
 			path := filepath.Join(v.GetWD(), util.LocalRepoName(repo))
-			count, err := v.Count(path, email)
+			stats, err := v.Count(path, email)
 			if err != nil {
-				return 0, err
+				return vcs.Stats{}, err
 			}
 
-			if count != 0 {
-				util.PrintInfoF(os.Stdout, "%s: %d commits", util.PiResult, email, count)
-				sum += count
+			if stats.Count != 0 {
+				util.PrintInfoF(os.Stdout, "%s: %d commits", util.PiResult, email, stats.Count)
+				total.Merge(stats)
 			}
 		}
 	}
-	return sum, nil
+	return total, nil
 }
 
 // scanWiki is a helper function for ScanContributions which takes care of the MediaWiki part
-func scanWiki(project Project) int {
-	var sum int
+func scanWiki(project Project) vcs.Stats {
+	var total vcs.Stats
 	for _, wiki := range project.MediaWikis {
 		util.PrintInfoF(os.Stdout, "Working on MediaWiki %s as %s", util.PiTask, wiki.BaseUrl, wiki.User)
 
@@ -118,15 +135,15 @@ func scanWiki(project Project) int {
 			util.PrintInfoF(logwriter, "No edits for user %s at %s", util.PiMildError, wiki.User, wiki.BaseUrl)
 		} else {
 			util.PrintInfoF(os.Stdout, "%d edits", util.PiResult, wikiCount)
-			sum += wikiCount
+			total.Count += wikiCount
 		}
 	}
-	return sum
+	return total
 }
 
 // scanOBS is a helper function for ScanContributions which takes care of the OBS part
-func scanOBS(project Project, emails []string) (int, error) {
-	var sum int
+func scanOBS(project Project, emails []string) (vcs.Stats, error) {
+	var total vcs.Stats
 Loop_obs:
 	for _, obsEntry := range project.Obs {
 		util.PrintInfo(os.Stdout, "Working on "+obsEntry.Repo, util.PiTask)
@@ -149,7 +166,7 @@ Loop_obs:
 			}
 		}
 		for _, email := range emails {
-			obsCount, err := obs.CountCommits(filepath.Join("repos-obs", obsEntry.Repo), email)
+			stats, err := obs.CountCommits(filepath.Join("repos-obs", obsEntry.Repo), email)
 			if err != nil {
 				if err == obs.ErrNoChangesFileFound {
 					util.PrintInfoF(logwriter, "OBS %s: No .changes file found", util.PiMildError, obsEntry.Repo)
@@ -158,13 +175,13 @@ Loop_obs:
 				logRepoError(logwriter, "OBS", obsEntry.Repo, err.Error(), util.PiError)
 			}
 
-			if obsCount != 0 {
-				util.PrintInfoF(os.Stdout, "%s: %d changes", util.PiResult, email, obsCount)
-				sum += obsCount
+			if stats.Count != 0 {
+				util.PrintInfoF(os.Stdout, "%s: %d changes", util.PiResult, email, stats.Count)
+				total.Merge(stats)
 			}
 		}
 	}
-	return sum, nil
+	return total, nil
 }
 
 func checkNeededBinaries() (map[string]bool, error) {
@@ -227,52 +244,57 @@ func ScanContributions(configuration Configuration) ([]Contribution, error) {
 	printBinaryInfos(binary)
 
 	for _, project := range configuration.Projects {
-		var sumCount int
+		var projectStats vcs.Stats
 
 		if binary["git"] {
 			g := git.NewGit()
-			sum, err := scan(g, project.Gitrepos, configuration.Emails)
+			stats, err := scan(g, project.Gitrepos, configuration.Emails)
 			if err != nil {
 				util.PrintInfoF(logwriter, "Error scanning project %s: %s", util.PiError, project.Name, err.Error())
 				return nil, err
 			}
-			sumCount += sum
+			projectStats.Merge(stats)
 		}
 
 		if binary["hg"] {
 			h := hg.NewHg()
-			sum, err := scan(h, project.Hgrepos, configuration.Emails)
+			stats, err := scan(h, project.Hgrepos, configuration.Emails)
 			if err != nil {
 				util.PrintInfoF(logwriter, "Error scanning project %s: %s", util.PiError, project.Name, err.Error())
 				return nil, err
 			}
-			sumCount += sum
+			projectStats.Merge(stats)
 		}
 
 		if binary["debian"] {
 			d := debian.NewDebian()
-			sum, err := scan(d, project.Debian, configuration.Emails)
+			stats, err := scan(d, project.Debian, configuration.Emails)
 			if err != nil {
 				util.PrintInfoF(logwriter, "Error scanning project %s: %s", util.PiError, project.Name, err.Error())
 				return nil, err
 			}
-			sumCount += sum
+			projectStats.Merge(stats)
 		}
 
 		if binary["osc"] {
-			sum, err := scanOBS(project, configuration.Emails)
+			stats, err := scanOBS(project, configuration.Emails)
 			if err != nil {
 				util.PrintInfoF(logwriter, "Error scanning project %s: %s", util.PiError, project.Name, err.Error())
 				return nil, err
 			}
-			sumCount += sum
+			projectStats.Merge(stats)
 		}
 
-		sum := scanWiki(project)
-		sumCount += sum
+		wikiStats := scanWiki(project)
+		projectStats.Merge(wikiStats)
 
-		if sumCount > 0 {
-			c := Contribution{project, sumCount}
+		if projectStats.Count > 0 {
+			c := Contribution{
+				Project:   project,
+				Count:     projectStats.Count,
+				FirstYear: projectStats.FirstYear,
+				LastYear:  projectStats.LastYear,
+			}
 			contributions = append(contributions, c)
 		}
 	}

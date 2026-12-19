@@ -6,9 +6,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/jubalh/gontributions/util"
+	"github.com/jubalh/gontributions/vcs"
 )
 
 // ErrNoChangesFileFound is an error used when there is no .changes file
@@ -78,7 +80,7 @@ func updateRepo(info OpenBuildService) error {
 // repository saved at path for email.
 // It returns ErrNoChangesFileFound error in case it couldnt locate any
 // .changes file And forwards other errors that might occur.
-func CountCommits(path string, email string) (count int, err error) {
+func CountCommits(path string, email string) (stats vcs.Stats, err error) {
 	var changesFiles []string
 
 	//search for a file ending in '.changes'
@@ -111,9 +113,26 @@ func CountCommits(path string, email string) (count int, err error) {
 		if err != nil {
 			return
 		}
-		// for now just count how often the mail occurs
-		count += strings.Count(string(changes), email)
+
+		lines := strings.Split(string(changes), "\n")
+		for _, line := range lines {
+			if strings.Contains(line, email) {
+				stats.Count++
+				for _, part := range strings.Fields(line) {
+					if len(part) == 4 {
+						if y, err := strconv.Atoi(part); err == nil && y >= 1990 && y <= 2100 {
+							if stats.FirstYear == 0 || y < stats.FirstYear {
+								stats.FirstYear = y
+							}
+							if stats.LastYear == 0 || y > stats.LastYear {
+								stats.LastYear = y
+							}
+						}
+					}
+				}
+			}
+		}
 	}
 
-	return count, nil
+	return stats, nil
 }

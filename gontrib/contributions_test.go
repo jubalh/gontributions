@@ -54,3 +54,20 @@ func TestScanContributions(t *testing.T) {
 	}
 
 }
+
+func TestContributionYears(t *testing.T) {
+	c1 := Contribution{Count: 5, FirstYear: 2016, LastYear: 2024}
+	if c1.Years() != "2016–2024" {
+		t.Errorf("Expected '2016–2024', got '%s'", c1.Years())
+	}
+
+	c2 := Contribution{Count: 1, FirstYear: 2021, LastYear: 2021}
+	if c2.Years() != "2021" {
+		t.Errorf("Expected '2021', got '%s'", c2.Years())
+	}
+
+	c3 := Contribution{Count: 10, FirstYear: 0, LastYear: 0}
+	if c3.Years() != "" {
+		t.Errorf("Expected empty string, got '%s'", c3.Years())
+	}
+}

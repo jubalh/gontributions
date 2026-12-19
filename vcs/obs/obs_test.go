@@ -68,13 +68,13 @@ func TestGetLatestRepoAndCountCommits(t *testing.T) {
 
 	expected := 8
 	// Old email, wont use it anymore
-	count, err := CountCommits(filepath.Join(absoluteTargetPath, repos[0].Repo), "g.bluehut@gmail.com")
+	stats, err := CountCommits(filepath.Join(absoluteTargetPath, repos[0].Repo), "g.bluehut@gmail.com")
 	if err != nil {
 		t.Error("Error: ", err)
 		t.FailNow()
 	}
-	if count != expected {
-		t.Errorf("Count returned: %d, expected: %d", count, expected)
+	if stats.Count != expected {
+		t.Errorf("Count returned: %d, expected: %d", stats.Count, expected)
 	}
 }
 

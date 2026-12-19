@@ -5,9 +5,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/jubalh/gontributions/util"
+	"github.com/jubalh/gontributions/vcs"
 )
 
 // Hg is the type to work with mercurial repos.
@@ -76,17 +78,37 @@ func (h Hg) UpdateRepo(url string, wd string) error {
 
 // Count returns how often email occurs in the log for
 // the hg repository at url.
-func (h Hg) Count(path string, email string) (count int, err error) {
-	cmd := exec.Command("hg", "log", "--template", "{author}\n", "-u", email)
+func (h Hg) Count(path string, email string) (stats vcs.Stats, err error) {
+	cmd := exec.Command("hg", "log", "--template", "{date|isodate}\n", "-u", email)
 	cmd.Dir = path
 	cmdOutput := &bytes.Buffer{}
 	cmd.Stdout = cmdOutput
 	err = cmd.Run()
-
 	if err != nil {
 		return
 	}
 
-	count = strings.Count(cmdOutput.String(), "\n")
-	return
+	trimmed := strings.TrimSpace(cmdOutput.String())
+	if trimmed == "" {
+		return stats, nil
+	}
+
+	lines := strings.Split(trimmed, "\n")
+	stats.Count = len(lines)
+
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if len(line) >= 4 {
+			if y, err := strconv.Atoi(line[:4]); err == nil && y > 1970 && y < 2100 {
+				if stats.FirstYear == 0 || y < stats.FirstYear {
+					stats.FirstYear = y
+				}
+				if stats.LastYear == 0 || y > stats.LastYear {
+					stats.LastYear = y
+				}
+			}
+		}
+	}
+
+	return stats, nil
 }

@@ -58,12 +58,12 @@ func TestCountCommits(t *testing.T) {
 }
 
 func countCommit(t *testing.T, b Bzr, email string, path string, expected int) {
-	count, err := b.Count(path, email)
+	stats, err := b.Count(path, email)
 	if err != nil {
 		t.Error("Unexpected error: ", err)
 	}
-	if count != expected {
-		t.Errorf("Count returned: %d, expected: %d", count, expected)
+	if stats.Count != expected {
+		t.Errorf("Count returned: %d, expected: %d", stats.Count, expected)
 	}
 }
 
