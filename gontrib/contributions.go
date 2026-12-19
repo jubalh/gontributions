@@ -99,8 +99,12 @@ func scan(v vcs.VCS, repos []string, emails []string) (vcs.Stats, error) {
 				}
 			}
 		}
+		path := filepath.Join(v.GetWD(), util.LocalRepoName(repo))
+		if !util.FileExists(path) {
+			util.PrintInfoF(logwriter, "Repository %s does not exist locally", util.PiMildError, repo)
+			continue
+		}
 		for _, email := range emails {
-			path := filepath.Join(v.GetWD(), util.LocalRepoName(repo))
 			stats, err := v.Count(path, email)
 			if err != nil {
 				return vcs.Stats{}, err
@@ -165,8 +169,13 @@ Loop_obs:
 				}
 			}
 		}
+		obsPath := filepath.Join("repos-obs", obsEntry.Repo)
+		if !util.FileExists(obsPath) {
+			util.PrintInfoF(logwriter, "OBS repository %s does not exist locally", util.PiMildError, obsEntry.Repo)
+			continue
+		}
 		for _, email := range emails {
-			stats, err := obs.CountCommits(filepath.Join("repos-obs", obsEntry.Repo), email)
+			stats, err := obs.CountCommits(obsPath, email)
 			if err != nil {
 				if err == obs.ErrNoChangesFileFound {
 					util.PrintInfoF(logwriter, "OBS %s: No .changes file found", util.PiMildError, obsEntry.Repo)
