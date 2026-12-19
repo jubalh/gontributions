@@ -31,6 +31,7 @@ func TestScanContributions(t *testing.T) {
 	os.RemoveAll("repos-obs")
 	os.RemoveAll("repos-hg")
 	os.RemoveAll("repos-debian")
+	os.RemoveAll("repos-mediawiki")
 
 	files, err := filepath.Glob("repos-*")
 	if err != nil {

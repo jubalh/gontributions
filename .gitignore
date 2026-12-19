@@ -4,6 +4,7 @@ repos-git/
 repos-obs/
 repos-hg/
 repos-debian/
+repos-mediawiki/
 output.html
 cover.out
 gontributions

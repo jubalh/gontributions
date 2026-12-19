@@ -150,17 +150,42 @@ func scan(v vcs.VCS, repos []string, emails []string, out io.Writer, logger *Saf
 // scanWiki is a helper function for ScanContributions which takes care of the MediaWiki part
 func scanWiki(project Project, out io.Writer, logger *SafeLogger) vcs.Stats {
 	var total vcs.Stats
+	wd := "repos-mediawiki"
 	for _, wiki := range project.MediaWikis {
 		util.PrintInfoF(out, "Working on MediaWiki %s as %s", util.PiTask, wiki.BaseUrl, wiki.User)
 
+		if !PullSources {
+			if cached, err := mediawiki.LoadBackup(wd, wiki.BaseUrl, wiki.User); err == nil {
+				util.PrintInfoF(out, "%d edits (from local backup)", util.PiResult, cached)
+				total.Count += cached
+			} else {
+				logger.PrintInfoF("MediaWiki backup for %s (%s) does not exist locally", util.PiMildError, wiki.BaseUrl, wiki.User)
+			}
+			continue
+		}
+
 		wikiCount, err := mediawiki.GetUserEdits(wiki.BaseUrl, wiki.User)
 		if err != nil {
+			if cached, backupErr := mediawiki.LoadBackup(wd, wiki.BaseUrl, wiki.User); backupErr == nil && cached > 0 {
+				logger.PrintInfoF("MediaWiki %s (%s) unreachable: %s; using local backup (%d edits)", util.PiMildError, wiki.BaseUrl, wiki.User, err.Error(), cached)
+				util.PrintInfoF(out, "%d edits (from local backup)", util.PiResult, cached)
+				total.Count += cached
+				continue
+			}
+
 			if errors.Is(err, mediawiki.ErrInvalidURL) {
 				logger.PrintInfoF("MediaWiki %s (%s): %s", util.PiMildError, wiki.BaseUrl, wiki.User, err.Error())
 			} else {
 				logger.PrintInfoF("MediaWiki %s (%s): %s", util.PiError, wiki.BaseUrl, wiki.User, err.Error())
 			}
 			continue
+		}
+
+		if cached, backupErr := mediawiki.LoadBackup(wd, wiki.BaseUrl, wiki.User); backupErr == nil && cached > wikiCount {
+			logger.PrintInfoF("MediaWiki %s (%s): local backup has %d edits but server reported %d edits", util.PiMildError, wiki.BaseUrl, wiki.User, cached, wikiCount)
+			wikiCount = cached
+		} else {
+			_ = mediawiki.SaveBackup(wd, wiki.BaseUrl, wiki.User, wikiCount)
 		}
 
 		if wikiCount == 0 {
@@ -242,6 +267,10 @@ func checkNeededBinaries() (map[string]bool, error) {
 	m["debian"] = true
 	if err := os.MkdirAll("repos-debian", 0755); err != nil {
 		return nil, fmt.Errorf("cannot create directory repos-debian: %w", err)
+	}
+
+	if err := os.MkdirAll("repos-mediawiki", 0755); err != nil {
+		return nil, fmt.Errorf("cannot create directory repos-mediawiki: %w", err)
 	}
 
 	return m, nil
