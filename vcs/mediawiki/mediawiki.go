@@ -3,8 +3,10 @@ package mediawiki
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
+	"time"
 )
 
 var (
@@ -12,6 +14,8 @@ var (
 	ErrInvalidURL = errors.New("not a valid URL")
 	// ErrHTTPGet occurs when the HTTP GET request fails
 	ErrHTTPGet = errors.New("not able to HTTP GET")
+	// ErrHTTPStatus occurs when the server returns a non-200 HTTP status code
+	ErrHTTPStatus = errors.New("unexpected HTTP status")
 	// ErrDecodeJSON occurs when the JSON response cannot be decoded
 	ErrDecodeJSON = errors.New("not able to decode JSON")
 	// ErrNoUserReturned occurs when the query result does not contain any user data
@@ -53,11 +57,16 @@ func GetUserEdits(wikiurl string, username string) (count int, err error) {
 	parameters.Add("ususers", username)
 	wikiURL.RawQuery = parameters.Encode()
 
-	resp, err := http.Get(wikiURL.String())
+	client := &http.Client{Timeout: 15 * time.Second}
+	resp, err := client.Get(wikiURL.String())
 	if err != nil {
-		return 0, ErrHTTPGet
+		return 0, fmt.Errorf("%w: %v", ErrHTTPGet, err)
 	}
 	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return 0, fmt.Errorf("%w: %s", ErrHTTPStatus, resp.Status)
+	}
 
 	// MediaWikis response as anon struct
 	var response struct {
@@ -67,7 +76,7 @@ func GetUserEdits(wikiurl string, username string) (count int, err error) {
 	decoder := json.NewDecoder(resp.Body)
 	err = decoder.Decode(&response)
 	if err != nil {
-		return 0, ErrDecodeJSON
+		return 0, fmt.Errorf("%w: %v", ErrDecodeJSON, err)
 	}
 
 	if len(response.Query.Users) > 0 {

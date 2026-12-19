@@ -99,10 +99,11 @@ func scanWiki(project Project) int {
 		wikiCount, err := mediawiki.GetUserEdits(wiki.BaseUrl, wiki.User)
 		if err != nil {
 			if errors.Is(err, mediawiki.ErrInvalidURL) {
-				util.PrintInfo(logwriter, err.Error(), util.PiMildError)
+				util.PrintInfoF(logwriter, "MediaWiki %s (%s): %s", util.PiMildError, wiki.BaseUrl, wiki.User, err.Error())
 			} else {
-				util.PrintInfo(logwriter, err.Error(), util.PiError)
+				util.PrintInfoF(logwriter, "MediaWiki %s (%s): %s", util.PiError, wiki.BaseUrl, wiki.User, err.Error())
 			}
+			continue
 		}
 
 		if wikiCount == 0 {
@@ -143,13 +144,13 @@ Loop_obs:
 			}
 		}
 		for _, email := range emails {
-			obsCount, err := obs.CountCommits("repos-obs"+"/"+obsEntry.Repo, email)
+			obsCount, err := obs.CountCommits(filepath.Join("repos-obs", obsEntry.Repo), email)
 			if err != nil {
 				if err == obs.ErrNoChangesFileFound {
-					util.PrintInfo(logwriter, "No .changes file found", util.PiMildError)
+					util.PrintInfoF(logwriter, "OBS %s: No .changes file found", util.PiMildError, obsEntry.Repo)
 					break Loop_obs
 				}
-				util.PrintInfo(logwriter, err.Error(), util.PiError) // TODO: return?
+				util.PrintInfoF(logwriter, "OBS %s: %s", util.PiError, obsEntry.Repo, err.Error())
 			}
 
 			if obsCount != 0 {
@@ -175,25 +176,20 @@ func checkNeededBinaries() map[string]bool {
 		m["osc"] = true
 		os.Mkdir("repos-obs", 0755)
 	}
-	if util.BinaryInstalled("wget") {
-		m["debian"] = true
-		os.Mkdir("repos-debian", 0755)
-	}
+	m["debian"] = true
+	os.Mkdir("repos-debian", 0755)
 	return m
 }
 
 func printBinaryInfos(binary map[string]bool) {
-	if binary["git"] == false {
+	if !binary["git"] {
 		util.PrintInfo(logwriter, "git is not installed. git repositories will be skipped", util.PiMildError)
 	}
-	if binary["hg"] == false {
+	if !binary["hg"] {
 		util.PrintInfo(logwriter, "hg is not installed. Mercurial repositories will be skipped", util.PiMildError)
 	}
-	if binary["osc"] == false {
+	if !binary["osc"] {
 		util.PrintInfo(logwriter, "osc is not installed. osc repositories will be skipped", util.PiMildError)
-	}
-	if binary["debian"] == false {
-		util.PrintInfo(logwriter, "wget is not installed. Debian changelogs will be skipped", util.PiMildError)
 	}
 }
 

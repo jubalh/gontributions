@@ -18,11 +18,10 @@ func TestGetUserEdits(t *testing.T) {
 	t.Logf("Querying LXDE wiki for user 'Jubalh'")
 	count, err := GetUserEdits(wikiURL, wikiUsername)
 	if err != nil {
-		// Ignore decode json error because the third-party endpoint format might have changed or responds differently 
-		if !errors.Is(err, ErrDecodeJSON) && !errors.Is(err, ErrHTTPGet) {
+		// Ignore network, status, or decode json errors because the third-party endpoint is often down or returns 503
+		if !errors.Is(err, ErrDecodeJSON) && !errors.Is(err, ErrHTTPGet) && !errors.Is(err, ErrHTTPStatus) {
 			t.Errorf("Unexpected Error: %v", err)
 		}
-		// Note: third-party api changes make this flaky, simply don't fail for connection/parse issues for now
 		return
 	}
 	if count != expectedEdits {
