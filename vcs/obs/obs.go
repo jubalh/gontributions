@@ -39,13 +39,15 @@ func checkoutRepo(info OpenBuildService) error {
 	cmd := exec.Command("osc", "-A", info.Apiurl, "co", info.Repo)
 	cmd.Dir = "repos-obs"
 	cmdOutput := &bytes.Buffer{}
+	cmdErr := &bytes.Buffer{}
 	cmd.Stdout = cmdOutput
+	cmd.Stderr = cmdErr
 	err := cmd.Run()
 
 	if err != nil {
 		cerr := &util.RepoError{}
 		cerr.Clone = true
-		cerr.Err = err
+		cerr.Err = util.FormatCmdError(err, cmdErr.String())
 		return cerr
 	}
 
@@ -57,13 +59,15 @@ func updateRepo(info OpenBuildService) error {
 	cmd := exec.Command("osc", "up")
 	cmd.Dir = filepath.Join("repos-obs", info.Repo)
 	cmdOutput := &bytes.Buffer{}
+	cmdErr := &bytes.Buffer{}
 	cmd.Stdout = cmdOutput
+	cmd.Stderr = cmdErr
 	err := cmd.Run()
 
 	if err != nil {
 		cerr := &util.RepoError{}
 		cerr.Update = true
-		cerr.Err = err
+		cerr.Err = util.FormatCmdError(err, cmdErr.String())
 		return cerr
 	}
 

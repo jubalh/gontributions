@@ -71,3 +71,25 @@ func TestPrintInfo(t *testing.T) {
 		t.Errorf("Expected Warning prefix but got '%s'", b.String())
 	}
 }
+
+func TestFormatCmdError(t *testing.T) {
+	rawErr := errors.New("exit status 1")
+
+	// Empty stderr returns raw error
+	if err := FormatCmdError(rawErr, ""); err != rawErr {
+		t.Errorf("Expected raw error when stderr is empty, got %v", err)
+	}
+
+	// Single line stderr
+	singleLine := FormatCmdError(rawErr, "repository not found\n")
+	if singleLine.Error() != "repository not found" {
+		t.Errorf("Expected 'repository not found', got '%s'", singleLine.Error())
+	}
+
+	// Multi line stderr
+	multiLine := FormatCmdError(rawErr, "error line 1\nerror line 2\n")
+	expected := "\n    error line 1\n    error line 2"
+	if multiLine.Error() != expected {
+		t.Errorf("Expected '%s', got '%s'", expected, multiLine.Error())
+	}
+}

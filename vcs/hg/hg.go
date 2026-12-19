@@ -2,7 +2,6 @@ package hg
 
 import (
 	"bytes"
-	"fmt"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -34,15 +33,15 @@ func (h Hg) CloneRepo(url string, wd string) error {
 	cmd := exec.Command("hg", "clone", url, local)
 	cmd.Dir = wd
 	cmdOutput := &bytes.Buffer{}
+	cmdErr := &bytes.Buffer{}
 	cmd.Stdout = cmdOutput
+	cmd.Stderr = cmdErr
 	err := cmd.Run()
-
-	fmt.Print(cmdOutput) //TODO: do we want it?
 
 	if err != nil {
 		cerr := &util.RepoError{}
 		cerr.Clone = true
-		cerr.Err = err
+		cerr.Err = util.FormatCmdError(err, cmdErr.String())
 		return cerr
 	}
 
@@ -57,15 +56,15 @@ func (h Hg) UpdateRepo(url string, wd string) error {
 	cmd := exec.Command("hg", "pull", "-u")
 	cmd.Dir = filepath.Join(wd, local)
 	cmdOutput := &bytes.Buffer{}
+	cmdErr := &bytes.Buffer{}
 	cmd.Stdout = cmdOutput
+	cmd.Stderr = cmdErr
 	err := cmd.Run()
-
-	fmt.Print(cmdOutput) //TODO: do we want it?
 
 	if err != nil {
 		cerr := &util.RepoError{}
 		cerr.Clone = true
-		cerr.Err = err
+		cerr.Err = util.FormatCmdError(err, cmdErr.String())
 		return cerr
 	}
 

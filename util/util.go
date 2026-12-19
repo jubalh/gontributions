@@ -1,6 +1,7 @@
 package util
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -87,4 +88,26 @@ func PrintInfo(w io.Writer, text string, mode int) {
 // PrintInfoF prints formatable text with a marker to easily spot it.
 func PrintInfoF(w io.Writer, text string, mode int, args ...interface{}) {
 	PrintInfo(w, fmt.Sprintf(text, args...), mode)
+}
+
+// FormatCmdError formats a command execution error using captured stderr.
+// If stderr is empty, it returns the original error. If stderr contains output,
+// boilerplate exit status is replaced and multi-line output is indented.
+func FormatCmdError(err error, stderr string) error {
+	errMsg := strings.TrimSpace(stderr)
+	if errMsg == "" {
+		return err
+	}
+	lines := strings.Split(errMsg, "\n")
+	if len(lines) == 1 {
+		return errors.New(errMsg)
+	}
+	var indented []string
+	for _, l := range lines {
+		trimmed := strings.TrimSpace(l)
+		if trimmed != "" {
+			indented = append(indented, "    "+trimmed)
+		}
+	}
+	return fmt.Errorf("\n%s", strings.Join(indented, "\n"))
 }
