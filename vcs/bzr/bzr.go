@@ -2,12 +2,10 @@ package bzr
 
 import (
 	"bytes"
-	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/jubalh/gontributions/util"
 )
@@ -33,10 +31,7 @@ func (b Bzr) GetWD() string {
 func (b Bzr) CloneRepo(url string, wd string) error {
 	local := util.LocalRepoName(url)
 
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
-	defer cancel()
-
-	cmd := exec.CommandContext(ctx, "bzr", "branch", url, local)
+	cmd := exec.Command("bzr", "branch", url, local)
 	cmd.Dir = wd
 	cmd.Env = append(os.Environ(), "BZR_SSH=ssh -o BatchMode=yes")
 	cmdOutput := &bytes.Buffer{}
@@ -59,10 +54,7 @@ func (b Bzr) CloneRepo(url string, wd string) error {
 func (b Bzr) UpdateRepo(url string, wd string) error {
 	local := util.LocalRepoName(url)
 
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
-	defer cancel()
-
-	cmd := exec.CommandContext(ctx, "bzr", "pull")
+	cmd := exec.Command("bzr", "pull")
 	cmd.Dir = filepath.Join(wd, local)
 	cmd.Env = append(os.Environ(), "BZR_SSH=ssh -o BatchMode=yes")
 	cmdOutput := &bytes.Buffer{}
