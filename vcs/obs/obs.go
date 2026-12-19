@@ -57,9 +57,11 @@ func checkoutRepo(info OpenBuildService) error {
 }
 
 // updateRepo gets the latest changes from an existing OBS repo.
+// If osc up fails because the repository is backed by git, it falls back to git pull.
 func updateRepo(info OpenBuildService) error {
+	repoDir := filepath.Join("repos-obs", info.Repo)
 	cmd := exec.Command("osc", "up")
-	cmd.Dir = filepath.Join("repos-obs", info.Repo)
+	cmd.Dir = repoDir
 	cmdOutput := &bytes.Buffer{}
 	cmdErr := &bytes.Buffer{}
 	cmd.Stdout = cmdOutput
@@ -67,6 +69,32 @@ func updateRepo(info OpenBuildService) error {
 	err := cmd.Run()
 
 	if err != nil {
+		combinedOutput := cmdErr.String() + "\n" + cmdOutput.String()
+		if strings.Contains(combinedOutput, "not supported with git") || util.FileExists(filepath.Join(repoDir, ".git")) {
+			gitCmd := exec.Command("git",
+				"-c", "http.lowSpeedLimit=1000",
+				"-c", "http.lowSpeedTime=30",
+				"pull",
+			)
+			gitCmd.Dir = repoDir
+			gitCmd.Env = append(os.Environ(),
+				"GIT_TERMINAL_PROMPT=0",
+				"GIT_SSH_COMMAND=ssh -o BatchMode=yes -o ConnectTimeout=30 -o ServerAliveInterval=15 -o ServerAliveCountMax=3",
+			)
+			gitOutput := &bytes.Buffer{}
+			gitErr := &bytes.Buffer{}
+			gitCmd.Stdout = gitOutput
+			gitCmd.Stderr = gitErr
+			if gitPullErr := gitCmd.Run(); gitPullErr == nil {
+				return nil
+			} else {
+				cerr := &util.RepoError{}
+				cerr.Update = true
+				cerr.Err = util.FormatCmdError(gitPullErr, gitErr.String())
+				return cerr
+			}
+		}
+
 		cerr := &util.RepoError{}
 		cerr.Update = true
 		cerr.Err = util.FormatCmdError(err, cmdErr.String())
