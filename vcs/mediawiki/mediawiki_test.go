@@ -58,3 +58,29 @@ func TestGetUserEditsNoHTTPGet(t *testing.T) {
 		t.FailNow()
 	}
 }
+
+func TestMediaWikiBackup(t *testing.T) {
+	tempDir := t.TempDir()
+	wiki := "https://wiki.example.org"
+	user := "tester"
+	edits := 42
+
+	// Non-existent backup should return error
+	if _, err := LoadBackup(tempDir, wiki, user); err == nil {
+		t.Error("Expected error loading non-existent backup")
+	}
+
+	// Save backup
+	if err := SaveBackup(tempDir, wiki, user, edits); err != nil {
+		t.Fatalf("Unexpected error saving backup: %v", err)
+	}
+
+	// Load backup
+	loaded, err := LoadBackup(tempDir, wiki, user)
+	if err != nil {
+		t.Fatalf("Unexpected error loading backup: %v", err)
+	}
+	if loaded != edits {
+		t.Errorf("Expected %d edits, got %d", edits, loaded)
+	}
+}

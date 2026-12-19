@@ -6,6 +6,9 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -86,4 +89,61 @@ func GetUserEdits(wikiurl string, username string) (count int, err error) {
 	}
 
 	return count, err
+}
+
+// BackupRecord stores the cached MediaWiki contribution count.
+type BackupRecord struct {
+	URL         string    `json:"url"`
+	User        string    `json:"user"`
+	Edits       int       `json:"edits"`
+	LastUpdated time.Time `json:"last_updated"`
+}
+
+// BackupFilename returns the sanitized filename for a given wiki URL and username.
+func BackupFilename(wd string, wikiurl string, username string) string {
+	u, err := url.Parse(wikiurl)
+	host := wikiurl
+	if err == nil && u.Host != "" {
+		host = u.Host
+	}
+	replacer := strings.NewReplacer(
+		"://", "_",
+		"/", "_",
+		":", "_",
+		"?", "_",
+		"&", "_",
+	)
+	safeHost := replacer.Replace(host)
+	safeUser := replacer.Replace(username)
+	return filepath.Join(wd, fmt.Sprintf("%s_%s.json", safeHost, safeUser))
+}
+
+// SaveBackup persists the MediaWiki edit count to a JSON record in wd.
+func SaveBackup(wd string, wikiurl string, username string, edits int) error {
+	record := BackupRecord{
+		URL:         wikiurl,
+		User:        username,
+		Edits:       edits,
+		LastUpdated: time.Now().UTC(),
+	}
+	data, err := json.MarshalIndent(record, "", "  ")
+	if err != nil {
+		return err
+	}
+	filename := BackupFilename(wd, wikiurl, username)
+	return os.WriteFile(filename, data, 0644)
+}
+
+// LoadBackup reads the cached edit count from the backup file in wd.
+func LoadBackup(wd string, wikiurl string, username string) (int, error) {
+	filename := BackupFilename(wd, wikiurl, username)
+	data, err := os.ReadFile(filename)
+	if err != nil {
+		return 0, err
+	}
+	var record BackupRecord
+	if err := json.Unmarshal(data, &record); err != nil {
+		return 0, err
+	}
+	return record.Edits, nil
 }
