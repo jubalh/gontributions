@@ -22,15 +22,15 @@ Options
 
 \--config
 
-:   Set which config file to use
+:   Set which config file to use (default: gontrib.json)
 
 \--template
 
-: Set which template to use. If it contains a dot it will be treated as a path to a user defined template. No dot means using an internal template
+: Set which template to use. If it contains a dot it will be treated as a path to a user defined template. No dot means using an internal template (default: default)
 
 \--output
 
-: Define name of the generated HTMl file
+: Define name of the generated HTML file (default: output.html)
 
 \--no-pull
 
@@ -48,9 +48,9 @@ SUBCOMMANDS
 
 : List all built-in templates
 
-*show-template*
+*show-template* \[\--name *NAME*]
 
-: Display the content of a template
+: Display the content of a template (default name: default)
 
 CONFIGURATION
 ===========
@@ -68,4 +68,4 @@ See GitHub Issues: <https://github.com/jubalh/gontributions/issues>
 AUTHOR
 ======
 
-gontributions is written by by Michael Vetter <jubalh@iodoru.org>.
+gontributions is written by Michael Vetter <jubalh@iodoru.org>.
