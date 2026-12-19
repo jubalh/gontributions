@@ -2,6 +2,7 @@ package gontrib
 
 import (
 	"bufio"
+	"errors"
 	"os"
 	"path/filepath"
 
@@ -48,7 +49,7 @@ type Contribution struct {
 }
 
 // scan is a helper function for ScanContributions which takes care of the git part
-func scan(v vcs.VCS, repos []string, emails []string, contributions []Contribution) (int, error) {
+func scan(v vcs.VCS, repos []string, emails []string) (int, error) {
 	var sum int
 	for _, repo := range repos {
 		util.PrintInfo(os.Stdout, "Working on "+repo, util.PiTask)
@@ -90,22 +91,17 @@ func scan(v vcs.VCS, repos []string, emails []string, contributions []Contributi
 }
 
 // scanWiki is a helper function for ScanContributions which takes care of the MediaWiki part
-func scanWiki(project Project, emails []string, contributions []Contribution) int {
+func scanWiki(project Project) int {
 	var sum int
 	for _, wiki := range project.MediaWikis {
 		util.PrintInfoF(os.Stdout, "Working on MediaWiki %s as %s", util.PiTask, wiki.BaseUrl, wiki.User)
 
 		wikiCount, err := mediawiki.GetUserEdits(wiki.BaseUrl, wiki.User)
 		if err != nil {
-			switch err.Error() {
-			case "Not a valid URL":
+			if errors.Is(err, mediawiki.ErrInvalidURL) {
 				util.PrintInfo(logwriter, err.Error(), util.PiMildError)
-				break
-			case "Not able to HTTP Get",
-				"Not able to decode JSON",
-				"Did not get a 'user' returned":
+			} else {
 				util.PrintInfo(logwriter, err.Error(), util.PiError)
-				break
 			}
 		}
 
@@ -120,7 +116,7 @@ func scanWiki(project Project, emails []string, contributions []Contribution) in
 }
 
 // scanOBS is a helper function for ScanContributions which takes care of the OBS part
-func scanOBS(project Project, emails []string, contributions []Contribution) (int, error) {
+func scanOBS(project Project, emails []string) (int, error) {
 	var sum int
 Loop_obs:
 	for _, obsEntry := range project.Obs {
@@ -223,7 +219,7 @@ func ScanContributions(configuration Configuration) ([]Contribution, error) {
 
 		if binary["git"] {
 			g := git.NewGit()
-			sum, err := scan(g, project.Gitrepos, configuration.Emails, contributions)
+			sum, err := scan(g, project.Gitrepos, configuration.Emails)
 			if err != nil {
 				logwriter.WriteString(err.Error())
 				return nil, err
@@ -233,7 +229,7 @@ func ScanContributions(configuration Configuration) ([]Contribution, error) {
 
 		if binary["hg"] {
 			h := hg.NewHg()
-			sum, err := scan(h, project.Hgrepos, configuration.Emails, contributions)
+			sum, err := scan(h, project.Hgrepos, configuration.Emails)
 			if err != nil {
 				logwriter.WriteString(err.Error())
 				return nil, err
@@ -243,7 +239,7 @@ func ScanContributions(configuration Configuration) ([]Contribution, error) {
 
 		if binary["debian"] {
 			d := debian.NewDebian()
-			sum, err := scan(d, project.Debian, configuration.Emails, contributions)
+			sum, err := scan(d, project.Debian, configuration.Emails)
 			if err != nil {
 				logwriter.WriteString(err.Error())
 				return nil, err
@@ -252,7 +248,7 @@ func ScanContributions(configuration Configuration) ([]Contribution, error) {
 		}
 
 		if binary["osc"] {
-			sum, err := scanOBS(project, configuration.Emails, contributions)
+			sum, err := scanOBS(project, configuration.Emails)
 			if err != nil {
 				logwriter.WriteString(err.Error())
 				return nil, err
@@ -260,7 +256,7 @@ func ScanContributions(configuration Configuration) ([]Contribution, error) {
 			sumCount += sum
 		}
 
-		sum := scanWiki(project, configuration.Emails, contributions)
+		sum := scanWiki(project)
 		sumCount += sum
 
 		if sumCount > 0 {

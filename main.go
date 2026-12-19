@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"gopkg.in/urfave/cli.v1"
+	"github.com/urfave/cli/v2"
 
 	"github.com/jubalh/gontributions/gontrib"
 	"github.com/jubalh/gontributions/util"
@@ -93,32 +93,36 @@ func main() {
 
 	app.Name = "gontributions"
 	app.Usage = "contributions lister"
-	app.Author = "Michael Vetter"
+	app.Authors = []*cli.Author{
+		{
+			Name:  "Michael Vetter",
+			Email: "jubalh@iodoru.org",
+		},
+	}
 	app.Version = "v0.7.1"
-	app.Email = "jubalh@iodoru.org"
 
 	app.Flags = []cli.Flag{
-		cli.StringFlag{
+		&cli.StringFlag{
 			Name:  "config",
 			Value: "gontrib.json",
 			Usage: "Set which config file to use",
 		},
-		cli.StringFlag{
+		&cli.StringFlag{
 			Name:  "template",
 			Value: "default",
 			Usage: "Set which template to use. If it contains a dot it will be treated as a path to a user defined template. No dot means using an internal template",
 		},
-		cli.StringFlag{
+		&cli.StringFlag{
 			Name:  "output",
 			Value: "output.html",
 			Usage: "Define name of the generated HTMl file",
 		},
-		cli.BoolFlag{
+		&cli.BoolFlag{
 			Name:  "no-pull",
 			Usage: "Don't update VCS repositories",
 		},
 	}
-	app.Commands = []cli.Command{
+	app.Commands = []*cli.Command{
 		{
 			Name:   "exconf",
 			Usage:  "Show an example configuration file",
@@ -134,7 +138,7 @@ func main() {
 			Usage:  "Display the content of a template",
 			Action: cmdShowTemplate,
 			Flags: []cli.Flag{
-				cli.StringFlag{
+				&cli.StringFlag{
 					Name:  "name",
 					Value: "default",
 					Usage: "Display the content of a template",
@@ -157,14 +161,14 @@ func main() {
 // it returns the template as a string
 func getTemplateOrExitError(ctx *cli.Context) (string, error) {
 	// Get users template selection
-	templateName := ctx.GlobalString("template")
+	templateName := ctx.String("template")
 
 	// if it does not contain a dot it is an internal template, from the assets
 	if !strings.Contains(templateName, ".") {
 		// Use asset
 		data, err := templateFS.ReadFile(filepath.Join(templateAssetFolderName, templateName) + ".html")
 		if err != nil {
-			return "", cli.NewExitError(err.Error(), 1)
+			return "", cli.Exit(err.Error(), 1)
 		}
 		return string(data), nil
 	}
@@ -172,11 +176,11 @@ func getTemplateOrExitError(ctx *cli.Context) (string, error) {
 	// user defined template, use templateName as path to file
 	if !util.FileExists(templateName) {
 		s := fmt.Sprintf("Template file %s does not exist\n", templateName)
-		return "", cli.NewExitError(s, 1)
+		return "", cli.Exit(s, 1)
 	}
 	data, err := os.ReadFile(templateName)
 	if err != nil {
-		return "", cli.NewExitError(err.Error(), 1)
+		return "", cli.Exit(err.Error(), 1)
 	}
 	return string(data), nil
 }
@@ -203,7 +207,7 @@ func notifyOnErrors() {
 // Run will handle the functionality.
 func run(ctx *cli.Context) error {
 	// Load specified json configuration file
-	configPath := ctx.GlobalString("config")
+	configPath := ctx.String("config")
 	configuration, err := loadConfig(configPath)
 	if err != nil {
 		// if config cant be loaded because default one is used
@@ -212,7 +216,7 @@ func run(ctx *cli.Context) error {
 			cli.ShowAppHelp(ctx)
 			return nil
 		}
-		return cli.NewExitError(err.Error(), 1)
+		return cli.Exit(err.Error(), 1)
 	}
 
 	// get template
@@ -221,27 +225,27 @@ func run(ctx *cli.Context) error {
 		return err
 	}
 
-	gontrib.PullSources = !ctx.GlobalBool("no-pull")
+	gontrib.PullSources = !ctx.Bool("no-pull")
 
 	// scan
 	contributions, err := gontrib.ScanContributions(configuration)
 	if err != nil {
 		util.PrintInfo(os.Stderr, err.Error(), util.PiError)
-		return cli.NewExitError(err.Error(), 1)
+		return cli.Exit(err.Error(), 1)
 	}
 
 	// define output
-	outputPath := ctx.GlobalString("output")
+	outputPath := ctx.String("output")
 	f, err := os.Create(outputPath)
 	if err != nil {
-		return cli.NewExitError(err.Error(), 1)
+		return cli.Exit(err.Error(), 1)
 	}
 	defer f.Close()
 
 	writer := bufio.NewWriter(f)
 	fillTemplate(contributions, templateData, writer)
 	if err := writer.Flush(); err != nil {
-		return cli.NewExitError(err.Error(), 1)
+		return cli.Exit(err.Error(), 1)
 	}
 
 	util.PrintInfoF(os.Stdout, "\nReport saved in: %s", util.PiInfo, outputPath)
@@ -268,7 +272,7 @@ func cmdExconf(c *cli.Context) error {
 
 	text, err := json.MarshalIndent(configuration, "", "    ")
 	if err != nil {
-		return cli.NewExitError(err.Error(), 1)
+		return cli.Exit(err.Error(), 1)
 	}
 
 	fmt.Println(string(text))

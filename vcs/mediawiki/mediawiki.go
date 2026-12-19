@@ -7,6 +7,17 @@ import (
 	"net/url"
 )
 
+var (
+	// ErrInvalidURL occurs when the URL string cannot be parsed
+	ErrInvalidURL = errors.New("not a valid URL")
+	// ErrHTTPGet occurs when the HTTP GET request fails
+	ErrHTTPGet = errors.New("not able to HTTP GET")
+	// ErrDecodeJSON occurs when the JSON response cannot be decoded
+	ErrDecodeJSON = errors.New("not able to decode JSON")
+	// ErrNoUserReturned occurs when the query result does not contain any user data
+	ErrNoUserReturned = errors.New("did not get a 'user' returned")
+)
+
 // MediaWiki holds the base URL of the wiki page to which later the
 // API call will get appended and the username to the wiki.
 type MediaWiki struct {
@@ -31,7 +42,7 @@ type Query struct {
 func GetUserEdits(wikiurl string, username string) (count int, err error) {
 	wikiURL, err := url.Parse(wikiurl)
 	if err != nil {
-		return 0, errors.New("Not a valid URL")
+		return 0, ErrInvalidURL
 	}
 	wikiURL.Path += "/api.php"
 	parameters := url.Values{}
@@ -44,7 +55,7 @@ func GetUserEdits(wikiurl string, username string) (count int, err error) {
 
 	resp, err := http.Get(wikiURL.String())
 	if err != nil {
-		return 0, errors.New("Not able to HTTP GET")
+		return 0, ErrHTTPGet
 	}
 	defer resp.Body.Close()
 
@@ -56,14 +67,14 @@ func GetUserEdits(wikiurl string, username string) (count int, err error) {
 	decoder := json.NewDecoder(resp.Body)
 	err = decoder.Decode(&response)
 	if err != nil {
-		return 0, errors.New("Not able to decode JSON")
+		return 0, ErrDecodeJSON
 	}
 
 	if len(response.Query.Users) > 0 {
 		count = response.Query.Users[0].Edits
 	} else {
-		err = errors.New("Did not get a 'user' returned")
+		err = ErrNoUserReturned
 	}
 
-	return
+	return count, err
 }
