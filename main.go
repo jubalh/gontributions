@@ -213,8 +213,7 @@ func run(ctx *cli.Context) error {
 		// if config cant be loaded because default one is used
 		// (set in StringFlag) and is not available, then show the usage.
 		if !ctx.IsSet("config") {
-			cli.ShowAppHelp(ctx)
-			return nil
+			return cli.ShowAppHelp(ctx)
 		}
 		return cli.Exit(err.Error(), 1)
 	}
