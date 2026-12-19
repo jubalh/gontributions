@@ -3,6 +3,7 @@ package gontrib
 import (
 	"bufio"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -166,23 +167,30 @@ Loop_obs:
 	return sum, nil
 }
 
-func checkNeededBinaries() map[string]bool {
+func checkNeededBinaries() (map[string]bool, error) {
 	m := make(map[string]bool)
-	if util.BinaryInstalled("git") {
-		m["git"] = true
-		os.Mkdir("repos-git", 0755)
+
+	dirs := map[string]string{
+		"git": "repos-git",
+		"hg":  "repos-hg",
+		"osc": "repos-obs",
 	}
-	if util.BinaryInstalled("hg") {
-		m["hg"] = true
-		os.Mkdir("repos-hg", 0755)
+
+	for binary, dir := range dirs {
+		if util.BinaryInstalled(binary) {
+			m[binary] = true
+			if err := os.MkdirAll(dir, 0755); err != nil {
+				return nil, fmt.Errorf("cannot create directory %s: %w", dir, err)
+			}
+		}
 	}
-	if util.BinaryInstalled("osc") {
-		m["osc"] = true
-		os.Mkdir("repos-obs", 0755)
-	}
+
 	m["debian"] = true
-	os.Mkdir("repos-debian", 0755)
-	return m
+	if err := os.MkdirAll("repos-debian", 0755); err != nil {
+		return nil, fmt.Errorf("cannot create directory repos-debian: %w", err)
+	}
+
+	return m, nil
 }
 
 func printBinaryInfos(binary map[string]bool) {
@@ -212,7 +220,10 @@ func ScanContributions(configuration Configuration) ([]Contribution, error) {
 	logwriter = bufio.NewWriter(logfile)
 	defer logwriter.Flush()
 
-	binary := checkNeededBinaries()
+	binary, err := checkNeededBinaries()
+	if err != nil {
+		return nil, err
+	}
 	printBinaryInfos(binary)
 
 	for _, project := range configuration.Projects {
