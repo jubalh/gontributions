@@ -1,5 +1,7 @@
-[![Build Status](https://github.com/jubalh/gontributions/workflows/build/badge.svg)](https://github.com/jubalh/gontributions/actions)
-[![Go ReportCard](https://goreportcard.com/badge/jubalh/gontributions)](https://goreportcard.com/report/jubalh/gontributions)
+[![Build Status](https://github.com/jubalh/gontributions/actions/workflows/build.yml/badge.svg)](https://github.com/jubalh/gontributions/actions)
+[![Go Reference](https://pkg.go.dev/badge/github.com/jubalh/gontributions.svg)](https://pkg.go.dev/github.com/jubalh/gontributions)
+[![Go Version](https://img.shields.io/github/go-mod/go-version/jubalh/gontributions)](go.mod)
+[![License](https://img.shields.io/github/license/jubalh/gontributions)](LICENSE)
 
 # gontributions
 
