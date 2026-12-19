@@ -76,7 +76,7 @@ func PrintInfo(w io.Writer, text string, mode int) {
 	case mode == PiError:
 		pre = "\033[31mError:\033[39m "
 	case mode == PiMildError:
-		pre = "\033[33m==\033[39m "
+		pre = "\033[33mWarning:\033[39m "
 	}
 
 	line := pre + text

@@ -64,4 +64,10 @@ func TestPrintInfo(t *testing.T) {
 	if actual != msg {
 		t.Errorf("Expected '%s' got '%s'", msg, actual)
 	}
+
+	b.Reset()
+	PrintInfo(&b, msg, PiMildError)
+	if !strings.Contains(b.String(), "Warning:") || !strings.Contains(b.String(), msg) {
+		t.Errorf("Expected Warning prefix but got '%s'", b.String())
+	}
 }
