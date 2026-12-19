@@ -233,7 +233,7 @@ func ScanContributions(configuration Configuration) ([]Contribution, error) {
 			g := git.NewGit()
 			sum, err := scan(g, project.Gitrepos, configuration.Emails)
 			if err != nil {
-				logwriter.WriteString(err.Error())
+				util.PrintInfoF(logwriter, "Error scanning project %s: %s", util.PiError, project.Name, err.Error())
 				return nil, err
 			}
 			sumCount += sum
@@ -243,7 +243,7 @@ func ScanContributions(configuration Configuration) ([]Contribution, error) {
 			h := hg.NewHg()
 			sum, err := scan(h, project.Hgrepos, configuration.Emails)
 			if err != nil {
-				logwriter.WriteString(err.Error())
+				util.PrintInfoF(logwriter, "Error scanning project %s: %s", util.PiError, project.Name, err.Error())
 				return nil, err
 			}
 			sumCount += sum
@@ -253,7 +253,7 @@ func ScanContributions(configuration Configuration) ([]Contribution, error) {
 			d := debian.NewDebian()
 			sum, err := scan(d, project.Debian, configuration.Emails)
 			if err != nil {
-				logwriter.WriteString(err.Error())
+				util.PrintInfoF(logwriter, "Error scanning project %s: %s", util.PiError, project.Name, err.Error())
 				return nil, err
 			}
 			sumCount += sum
@@ -262,7 +262,7 @@ func ScanContributions(configuration Configuration) ([]Contribution, error) {
 		if binary["osc"] {
 			sum, err := scanOBS(project, configuration.Emails)
 			if err != nil {
-				logwriter.WriteString(err.Error())
+				util.PrintInfoF(logwriter, "Error scanning project %s: %s", util.PiError, project.Name, err.Error())
 				return nil, err
 			}
 			sumCount += sum
