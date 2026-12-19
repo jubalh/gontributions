@@ -25,6 +25,9 @@ func init() {
 }
 
 func TestCloneRepo(t *testing.T) {
+	if !util.BinaryInstalled("hg") {
+		t.Skip("hg binary not found, skipping test")
+	}
 	setup()
 	defer teardown()
 
@@ -39,6 +42,9 @@ func TestCloneRepo(t *testing.T) {
 }
 
 func TestCountCommits(t *testing.T) {
+	if !util.BinaryInstalled("hg") {
+		t.Skip("hg binary not found, skipping test")
+	}
 	setup()
 	defer teardown()
 

@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/jubalh/gontributions/util"
 )
 
 var (
@@ -22,6 +24,9 @@ func init() {
 }
 
 func TestCheckoutAndUpdateRepo(t *testing.T) {
+	if !util.BinaryInstalled("osc") {
+		t.Skip("osc binary not found, skipping test")
+	}
 	setup()
 	defer teardown()
 
@@ -41,6 +46,9 @@ func TestCheckoutAndUpdateRepo(t *testing.T) {
 }
 
 func TestGetLatestRepoAndCountCommits(t *testing.T) {
+	if !util.BinaryInstalled("osc") {
+		t.Skip("osc binary not found, skipping test")
+	}
 	setup()
 	defer teardown()
 
