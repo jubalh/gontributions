@@ -29,7 +29,7 @@ func (d Debian) GetWD() string {
 // CloneRepo downloads the changelog via http
 func (d Debian) CloneRepo(pkg string, wd string) error {
 	url := "http://metadata.ftp-master.debian.org/changelogs/main/" + pkg[0:1] + "/" + pkg + "/testing_changelog"
-	
+
 	client := &http.Client{Timeout: 15 * time.Second}
 	resp, err := client.Get(url)
 	if err != nil {

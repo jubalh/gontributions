@@ -190,7 +190,7 @@ func getTemplateOrExitError(ctx *cli.Context) (string, error) {
 // otherwise if will remove any existing 'errors.log' (old errors from last run).
 func notifyOnErrors() {
 	var size int64
-	
+
 	if fi, err := os.Stat("errors.log"); err == nil {
 		size = fi.Size()
 	} else {
