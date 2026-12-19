@@ -1,11 +1,12 @@
 package debian
 
 import (
-	"bytes"
 	"fmt"
-	"io/ioutil"
-	"os/exec"
+	"io"
+	"net/http"
+	"os"
 	"strings"
+	"time"
 
 	"github.com/jubalh/gontributions/util"
 )
@@ -25,17 +26,37 @@ func (d Debian) GetWD() string {
 	return d.workingDirectory
 }
 
-// CloneRepo downloads the changelog via wget
+// CloneRepo downloads the changelog via http
 func (d Debian) CloneRepo(pkg string, wd string) error {
 	url := "http://metadata.ftp-master.debian.org/changelogs/main/" + pkg[0:1] + "/" + pkg + "/testing_changelog"
-	cmd := exec.Command("wget", url, "-O", pkg)
-	cmd.Dir = wd
-	cmdOutput := &bytes.Buffer{}
-	cmd.Stdout = cmdOutput
-	err := cmd.Run()
+	
+	client := &http.Client{Timeout: 15 * time.Second}
+	resp, err := client.Get(url)
+	if err != nil {
+		cerr := &util.RepoError{}
+		cerr.Clone = true
+		cerr.Err = err
+		return cerr
+	}
+	defer resp.Body.Close()
 
-	fmt.Print(cmdOutput) //TODO: do we want it?
+	if resp.StatusCode != http.StatusOK {
+		cerr := &util.RepoError{}
+		cerr.Clone = true
+		cerr.Err = fmt.Errorf("bad status: %s", resp.Status)
+		return cerr
+	}
 
+	out, err := os.Create(wd + "/" + pkg)
+	if err != nil {
+		cerr := &util.RepoError{}
+		cerr.Clone = true
+		cerr.Err = err
+		return cerr
+	}
+	defer out.Close()
+
+	_, err = io.Copy(out, resp.Body)
 	if err != nil {
 		cerr := &util.RepoError{}
 		cerr.Clone = true
@@ -54,7 +75,7 @@ func (d Debian) UpdateRepo(pkg string, wd string) error {
 // Count returns how often email occurs in the log for
 // the git repository at url.
 func (d Debian) Count(path string, email string) (count int, err error) {
-	f, err := ioutil.ReadFile(path)
+	f, err := os.ReadFile(path)
 	if err != nil {
 		return
 	}

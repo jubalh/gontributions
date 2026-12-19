@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"html/template"
 	"io"
-	"io/ioutil"
 	"os"
 	"path/filepath"
 	"strings"
@@ -48,6 +47,7 @@ func loadConfig(filename string) (gontribs gontrib.Configuration, err error) {
 	if err != nil {
 		return
 	}
+	defer file.Close()
 
 	decoder := json.NewDecoder(file)
 	err = decoder.Decode(&gontribs)
@@ -174,7 +174,7 @@ func getTemplateOrExitError(ctx *cli.Context) (string, error) {
 		s := fmt.Sprintf("Template file %s does not exist\n", templateName)
 		return "", cli.NewExitError(s, 1)
 	}
-	data, err := ioutil.ReadFile(templateName)
+	data, err := os.ReadFile(templateName)
 	if err != nil {
 		return "", cli.NewExitError(err.Error(), 1)
 	}
@@ -185,18 +185,15 @@ func getTemplateOrExitError(ctx *cli.Context) (string, error) {
 // processing of contributions; will print a message and the path to the error log
 // otherwise if will remove any existing 'errors.log' (old errors from last run).
 func notifyOnErrors() {
-	errorfile, err := os.Open("errors.log")
-	if err != nil {
-		fmt.Println(err.Error())
+	var size int64
+	
+	if fi, err := os.Stat("errors.log"); err == nil {
+		size = fi.Size()
+	} else {
 		return
 	}
-	defer errorfile.Close()
-	fi, err := errorfile.Stat()
-	if err != nil {
-		fmt.Println(err.Error())
-		return
-	}
-	if fi.Size() > 0 {
+
+	if size > 0 {
 		util.PrintInfoF(os.Stderr, "Some contributions could not be checked. See: errors.log", util.PiError)
 	} else {
 		os.Remove("errors.log")

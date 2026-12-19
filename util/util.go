@@ -4,8 +4,7 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path"
-	"runtime"
+	"os/exec"
 	"strings"
 )
 
@@ -44,21 +43,8 @@ func FileExists(path string) bool {
 // BinaryInstalled checks whether binary exists in any path in
 // the PATH environment variable.
 func BinaryInstalled(binary string) bool {
-	env := os.Getenv("PATH")
-	paths := strings.Split(env, ":")
-	if runtime.GOOS == "windows" {
-		paths = strings.Split(env, ";")
-	}
-	for _, fpath := range paths {
-		pathToBinary := path.Join(fpath, binary)
-		if runtime.GOOS == "windows" {
-			pathToBinary = path.Join(fpath, binary+".exe")
-		}
-		if FileExists(pathToBinary) {
-			return true
-		}
-	}
-	return false
+	_, err := exec.LookPath(binary)
+	return err == nil
 }
 
 // LocalRepoName returns the last part of an URL behind the slash.

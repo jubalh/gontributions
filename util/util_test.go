@@ -3,7 +3,6 @@ package util
 import (
 	"bytes"
 	"errors"
-	"io/ioutil"
 	"os"
 	"strings"
 	"testing"
@@ -30,7 +29,7 @@ func TestFileExists(t *testing.T) {
 		t.Error("Failed: File should not exist")
 		return
 	}
-	err := ioutil.WriteFile("testfile", []byte("foo"), 0644)
+	err := os.WriteFile("testfile", []byte("foo"), 0644)
 	if err != nil {
 		t.Errorf("Unexpected error: %s", err)
 		return

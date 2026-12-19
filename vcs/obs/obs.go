@@ -3,7 +3,6 @@ package obs
 import (
 	"bytes"
 	"errors"
-	"io/ioutil"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -104,7 +103,7 @@ func CountCommits(path string, email string) (count int, err error) {
 		changesFile := changesFiles[i]
 
 		var changes []byte
-		changes, err = ioutil.ReadFile(changesFile)
+		changes, err = os.ReadFile(changesFile)
 		if err != nil {
 			return
 		}
