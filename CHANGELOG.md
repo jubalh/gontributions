@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.8.0] 2026-12-30
+* Add local backup storage for MediaWiki edits
+* Add support for git-based OBS packaging
+* Improve project description
+* Parallelize project scanning
+* Display contribution years in report templates
+* Track first and last contribution years across VCS backends
+* Disable interactive prompts in VCS commands
+* Modernize GitHub Actions build workflow
+* Update manpage with option defaults and fix typos
+
 ## [0.7.1] 2023-01-26
 * Update email address
 

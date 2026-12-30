@@ -99,7 +99,7 @@ func main() {
 			Email: "jubalh@iodoru.org",
 		},
 	}
-	app.Version = "v0.7.1"
+	app.Version = "v0.8.0"
 
 	app.Flags = []cli.Flag{
 		&cli.StringFlag{
